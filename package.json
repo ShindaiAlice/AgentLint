@@ -1,0 +1,34 @@
+{
+  "name": "agentlint-rules",
+  "version": "0.1.0",
+  "description": "Offline linter for duplicated, conflicting and stale coding agent instructions",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "agentlint": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "lint.js",
+    "README.zh-CN.md"
+  ],
+  "scripts": {
+    "test": "node --test test.js",
+    "demo": "node cli.js demo --max-tokens 70"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShindaiAlice/AgentLint.git"
+  },
+  "keywords": [
+    "agentlint",
+    "agents-md",
+    "claude-code",
+    "cursor",
+    "copilot",
+    "linter"
+  ]
+}

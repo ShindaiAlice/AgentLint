@@ -1,0 +1,20 @@
+name: AgentLint Rules
+description: Check the checked-out project's coding instructions without network requests
+inputs:
+  max-tokens:
+    description: Per-file token budget
+    default: '2000'
+  strict:
+    description: Fail on findings
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LIMIT: ${{ inputs.max-tokens }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        flags=(--github --max-tokens "$LIMIT")
+        if [[ "$STRICT" == true ]]; then flags+=(--strict); fi
+        node "$GITHUB_ACTION_PATH/cli.js" "${flags[@]}"

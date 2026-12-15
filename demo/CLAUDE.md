@@ -1,0 +1,4 @@
+- Use pnpm.
+- Run tests before opening a pull request.
+- Never edit generated files.
+- Read `docs/old.md`.
