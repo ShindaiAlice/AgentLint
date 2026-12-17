@@ -1,6 +1,6 @@
 {
   "name": "agentlint-rules",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline linter for duplicated, conflicting and stale coding agent instructions",
   "type": "module",
   "license": "MIT",
@@ -10,6 +10,8 @@
   "files": [
     "cli.js",
     "lint.js",
+    "engine.js",
+    "baseline.js",
     "README.zh-CN.md"
   ],
   "scripts": {

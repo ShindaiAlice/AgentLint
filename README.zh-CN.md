@@ -1,6 +1,12 @@
 # AgentLint Rules
 
-无需模型、密钥或运行时依赖。用 Node.js 20 及以上版本在本地检查 AI 编程规则，只读扫描，不会修改项目。
+[在线试用](https://shindaialice.github.io/AgentLint/) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md)
+
+**老项目接入 CI，只拦新增问题。** 打开试用页，点「设为基线」，再重复一行规则。点击新增问题可以跳到对应行。网页和 CLI 使用同一个文本检查引擎。文件路径需要在本地使用 CLI 检查。
+
+[![AgentLint 在两份规则中发现两处冲突和一处重复](docs/playground-zh.png)](https://shindaialice.github.io/AgentLint/)
+
+无需模型、密钥或运行时依赖。用 Node.js 20 及以上版本在本地检查 AI 编程规则，默认只读。仅在明确要求创建基线时写入指定的新文件。
 
 ## 快速试用
 
@@ -9,7 +15,7 @@
 npm 上的 `agentlint` 已属于另一个项目。请先在目标项目安装 GitHub Release 中的包，再运行短命令。
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.1.0/agentlint-rules-0.1.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/agentlint-rules-0.2.0.tgz
 npx agentlint
 npx agentlint --max-tokens 1500 --strict
 npx agentlint --json
@@ -17,9 +23,20 @@ npx agentlint --json
 
 也可以在源码目录使用 `npm pack` 自行打包。
 
+## 只报告新增问题
+
+~~~sh
+npx --offline agentlint --write-baseline .agentlint-baseline.json
+npx --offline agentlint --baseline .agentlint-baseline.json --strict
+~~~
+
+第一次会输出完整报告并新建基线，已有文件不会被覆盖。审核后把基线提交到仓库，后续保持相同的扫描目录和预算。基线路径相对运行命令的目录。指纹根据问题类型、文件、消息和对照文件计算，文件里不保存原文或行号。移动行号不会重新报警，再加一份重复规则会报警。摘要不能用来保护秘密。
+
+比较时，`issues` 和 `counts` 仅包含新增项，`baseline` 分别给出新增、已知、已解决数量。token 统计仍包含所有文件。修复后请用新文件名生成基线，检查差异后替换旧版，以免旧问题重新出现时被忽略。
+
 ## 如何读报告
 
-检查当前目录和子目录中的 AGENTS.md、CLAUDE.md、.cursorrules、.github/copilot-instructions.md。跳过符号链接、常见依赖和构建目录。报告会给出文件和行号，重复或冲突时还标出对照位置。
+检查当前目录和子目录中的 AGENTS.md、CLAUDE.md、.cursorrules、.github/copilot-instructions.md。还支持 AGENTS.override.md、.cursor/rules/**/*.mdc 和 .github/instructions/**/*.instructions.md。跳过符号链接、常见依赖和构建目录。报告会给出文件和行号，重复或冲突时还标出对照位置。
 
 - 重复规则按行比较，忽略列表标记、简单强调、反引号、连续空白和句末标点，保留大小写。围栏代码、标题、表格、引文和注释等不参与规则比较。
 - 可疑冲突只匹配部分中英文正反指令和包管理器选择，例如 Use npm 与 Use pnpm。不同目录或工具可能有意采用不同要求，程序不推断继承关系。
@@ -34,10 +51,11 @@ npx agentlint --json
 在已安装本包的 CI 中运行 `npx --offline agentlint --github --strict`。也可以在检出代码并配置 Node.js 20 以上版本后直接使用以下步骤。
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.1.0
+- uses: ShindaiAlice/AgentLint@v0.2.0
   with:
     strict: 'true'
     max-tokens: '2000'
+    baseline: .agentlint-baseline.json # 全量检查时省略
 ~~~
 
 [自动化测试](.github/workflows/test.yml) · [英文说明](README.md) · [MIT 许可](LICENSE)

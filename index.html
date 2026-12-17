@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Compare AGENTS.md and CLAUDE.md locally. Flag duplicate instructions and contradictions, then test a CI baseline in the browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>AgentLint · Rule playground</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#182729;background:#f6f7f2;--line:#d9ded7;--green:#036954}
+body{margin:0}main{width:min(1120px,92%);margin:auto}
+header,.row,nav,label,.tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{height:78px;border-bottom:1px solid var(--line)}
+.brand{font-size:23px;letter-spacing:-1px;font-weight:800;display:flex;align-items:center;gap:9px}
+.brand b{display:grid;place-items:center;background:#0b4238;color:#ccff88;border-radius:9px;width:36px;height:36px;font:800 20px monospace}
+nav,.right{margin-left:auto}a,button{font:600 14px system-ui;color:var(--green);text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}button{border-radius:8px;border:1px solid var(--line);background:white;padding:9px 14px}
+button:hover{border-color:var(--green)}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #83bf9f}
+h1{letter-spacing:-1.8px;font-size:clamp(30px,4vw,50px);line-height:1.16;margin:40px 0 12px}h2,p{margin:0}
+p{color:#596664}h2{font-size:18px}
+.deck{display:grid;grid-template-columns:1.12fr 1fr;gap:22px;margin-top:30px}
+.panel{border:1px solid var(--line);background:white;border-radius:15px;overflow:hidden}
+.edit{background:#152e2d;color:white}
+label{padding:13px 20px;font:600 14px ui-monospace,Consolas,monospace;color:#e2faec;border-bottom:1px solid #34514b}
+label small{font-size:12px;color:#b2ccbf}
+textarea{color:#e3f1eb;caret-color:#c1fe82;display:block;resize:vertical;background:#112725;border:0;font:15px/1.75 ui-monospace,Consolas,monospace;padding:13px 20px;width:100%;min-height:135px;outline-offset:-3px}
+.tools{padding:14px 18px;gap:7px}
+#base{background:#c8f795;color:#173626;border:1px solid transparent}
+#base:hover{background:#e1ffc0}
+#reset{background:none;color:#e6eee8;border-color:#587470}
+#results{padding:19px 22px 22px}
+#summary{font-size:14px;color:#576a63;padding:5px 0 12px}
+#count{border-radius:6px;font-size:14px;padding:2px 10px;background:#edf3e6}
+.issue{display:block;border:none;border-top:1px solid #e7ece6;border-radius:0;width:100%;text-align:left;padding:14px 0;color:#243735}
+.issue:hover{background:#f7faf6}
+.issue strong{display:inline-block;font-size:12px;background:#fce8e0;color:#9e381c;padding:3px 8px;border-radius:5px}
+.issue.duplicate strong{background:#e5ebff;color:#33478d}
+.issue span,.issue small{font:13px/1.55 ui-monospace,Consolas,monospace;display:block;color:#53635e;overflow-wrap:anywhere}
+.issue span{font-size:15px;color:#182729;margin:7px 0 3px;white-space:pre-wrap}
+.tip,footer{font-size:14px;line-height:1.7}
+footer{margin:24px 0;padding:18px 0;border-top:1px solid var(--line);color:#5a6462}
+#resultList{max-height:480px;overflow:auto}
+@media(max-width:820px){.deck{grid-template-columns:1fr}.row{gap:7px}h1{margin-top:23px}.brand{font-size:20px}nav{gap:8px}#lang{padding:7px 9px}}
+@media(max-width:440px){header{gap:4px}.brand b{width:30px;height:30px}nav a{font-size:12px}textarea{font-size:14px;padding:12px}#results{padding:15px}.tools{padding:12px}button{font-size:13px}}
+</style>
+<main>
+<header><div class="brand"><b>✓</b>AgentLint</div><nav><button id="lang">中文</button><a href="https://github.com/ShindaiAlice/AgentLint">GitHub ↗</a></nav></header>
+<h1 data-zh="两份规则，给了相反的指令？">Do your agent rules agree?</h1>
+<p data-zh="编辑两份规则，点击问题定位原句。内容只在本页内处理，刷新即清除。">Edit either file. Click a finding to select its line. Your text stays in this tab until you reload.</p>
+<div class="deck">
+<section class="panel edit">
+<label for="agents">AGENTS.md <small id="aTokens" class="right"></small></label>
+<textarea id="agents" rows="4" spellcheck="false" autocomplete="off">Use npm.
+Run tests before opening a PR.
+Never edit generated files.</textarea>
+<label for="claude">CLAUDE.md <small id="cTokens" class="right"></small></label>
+<textarea id="claude" rows="4" spellcheck="false" autocomplete="off">Use pnpm.
+Run tests before opening a PR.
+Always edit generated files.</textarea>
+<div class="tools"><button id="base"></button><button id="reset" class="right" data-zh="恢复示例">Reset example</button></div>
+</section>
+<section class="panel" id="results">
+<div class="row"><h2 id="heading"></h2><span id="count"></span><a class="right" href="https://github.com/ShindaiAlice/AgentLint#try-it" data-zh="获取命令行工具 ↗">Get the CLI ↗</a></div>
+<p id="summary" role="status"></p>
+<div id="resultList"></div>
+</section>
+</div>
+<footer>
+<p class="tip" data-zh="试试设置基线，再复制一行规则。只有新增问题会出现。不同工具的规则可能有意不同，请结合适用范围判断。">Set a baseline, then duplicate a line. Only new findings appear. Rules for different tools can intentionally differ.</p>
+<p class="tip" data-zh="网页版只比较文本和估算用量。使用本地 CLI 检查文件路径、保存基线或接入持续集成。">The playground checks text and estimates tokens. Use the local CLI to resolve paths, save a baseline or check pull requests.</p>
+</footer>
+</main>
+<script type="module" src="playground.js"></script>
+</html>

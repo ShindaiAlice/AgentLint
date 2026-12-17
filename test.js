@@ -57,3 +57,62 @@ test('JSON, strict, report mode and usage errors',()=>{
 test('empty scan has a defined savings rate',t=>{
   assert.equal(lint(fixture(t,{})).potentialSavings.percent,0)
 })
+
+test('Cursor and path-scoped Copilot rules, overrides, BOM and front matter',t=>{
+  const dir=fixture(t,{
+    'AGENTS.override.md':'Use npm',
+    '.cursor/rules/ui/forms.mdc':'\ufeff---\ndescription: Form UI\nglobs: missing.css\n---\nUse pnpm.',
+    '.cursor/rules/plain.md':'Use yarn',
+    'unrelated/other.mdc':'Use yarn',
+    '.github/instructions/web/test.instructions.md':'Use npm\nSee ./gone.md',
+    'other.instructions.md':'Use yarn'
+  })
+  const r=lint(dir)
+  assert.equal(r.files.length,3)
+  assert.deepEqual(r.counts,{duplicate:1,conflict:1,missing:1,length:0})
+  assert.equal(r.issues.find(i=>i.kind==='conflict').related.line,5)
+})
+test('baseline hides line shifts, retains extra copies and counts disappearing issues',t=>{
+  const dir=fixture(t,{'AGENTS.md':'Use npm.\nUse npm.\nRead private-name.md'})
+  const baseline=path.join(dir,'reviewed.json')
+  assert.equal(cli(dir,'--write-baseline',baseline).status,0)
+  const saved=fs.readFileSync(baseline,'utf8')
+  assert.doesNotMatch(saved,/npm|private-name|AGENTS\.md/)
+  assert.equal(JSON.parse(saved).findings.length,2)
+  fs.writeFileSync(path.join(dir,'AGENTS.md'),'\nUse npm.\nUse npm.\nRead private-name.md')
+  const clean=cli(dir,'--baseline',baseline,'--strict','--json')
+  assert.equal(clean.status,0)
+  assert.deepEqual(JSON.parse(clean.stdout).baseline,{known:2,new:0,resolved:0})
+  fs.writeFileSync(path.join(dir,'AGENTS.md'),'\nUse npm.\nUse npm.\nUse npm.')
+  const result=cli(dir,'--baseline',baseline,'--strict','--json')
+  assert.equal(result.status,1)
+  const report=JSON.parse(result.stdout)
+  assert.deepEqual(report.baseline,{known:1,new:1,resolved:1})
+  assert.equal(report.issues[0].line,4)
+  assert.equal(report.counts.duplicate,1)
+  const action=cli(dir,'--baseline',baseline,'--github')
+  assert.equal(action.stdout.match(/::warning /g).length,1)
+  assert.match(action.stdout,/file=AGENTS.md,line=4/)
+})
+test('malformed baselines fail closed and existing files stay untouched',t=>{
+  const dir=fixture(t,{'AGENTS.md':'Use npm.'})
+  const file=path.join(dir,'AGENTS.md')
+  assert.equal(cli(dir,'--write-baseline',file).status,2)
+  assert.equal(fs.readFileSync(file,'utf8'),'Use npm.')
+  assert.equal(cli(dir,'--baseline',file,'--write-baseline','other').status,2)
+  assert.equal(cli(dir,'--baseline',path.join(dir,'missing')).status,2)
+  for(const body of ['{','null','{"version":2,"findings":[]}','{"version":1,"findings":["not a digest"]}']){
+    const bad=path.join(dir,'bad.json')
+    fs.writeFileSync(bad,body)
+    assert.equal(cli(dir,'--baseline',bad).status,2)
+  }
+})
+test('a new file with a copy of an existing rule is reported independently',t=>{
+  const dir=fixture(t,{'AGENTS.md':'Use npm.\nUse npm.'})
+  const base=path.join(dir,'report.json')
+  assert.equal(cli(dir,'--write-baseline',base).status,0)
+  fs.writeFileSync(path.join(dir,'CLAUDE.md'),'Use npm.')
+  const report=JSON.parse(cli(dir,'--json','--baseline',base).stdout)
+  assert.equal(report.issues.length,1)
+  assert.equal(report.issues[0].file,'CLAUDE.md')
+})
