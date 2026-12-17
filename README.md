@@ -2,7 +2,7 @@
 
 Find stale paths, repeated instructions and contradictory directives before they reach a coding assistant. Runs locally with Node.js 20+, no dependencies, model calls or telemetry.
 
-[Try the playground](https://shindaialice.github.io/AgentLint/) · [简体中文](README.zh-CN.md) · [Sample rules](demo) · [GitHub Action](action.yml)
+[Try the playground](https://shindaialice.github.io/AgentLint/) · [简体中文](README.zh-CN.md) · [Sample rules](demo) · [GitHub Action](action.yml) · [26s demo · 中文](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/AgentLint-zh.mp4)
 
 **Already have hundreds of warnings?** Review them once, save a baseline and fail only on new findings. Try **Set baseline** in the playground, then repeat one line. Select the finding to jump to it. The playground runs the same text checks in your tab. File references require the CLI.
 

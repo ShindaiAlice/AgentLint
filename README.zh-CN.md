@@ -1,6 +1,6 @@
 # AgentLint Rules
 
-[在线试用](https://shindaialice.github.io/AgentLint/) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md)
+[在线试用](https://shindaialice.github.io/AgentLint/) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [26 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/AgentLint-zh.mp4)
 
 **老项目接入 CI，只拦新增问题。** 打开试用页，点「设为基线」，再重复一行规则。点击新增问题可以跳到对应行。网页和 CLI 使用同一个文本检查引擎。文件路径需要在本地使用 CLI 检查。
 
