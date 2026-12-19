@@ -3,7 +3,8 @@ import {markdown,redact} from './report.js'
 
 const $=id=>document.getElementById(id)
 const inputs=new Map([['AGENTS.md',$('agents')],['CLAUDE.md',$('claude')]])
-let zh=navigator.language.startsWith('zh'), baseline=null
+const language=new URLSearchParams(window.location.search).get('lang')
+let zh=language==='zh'||(language!=='en'&&navigator.language.startsWith('zh')), baseline=null, filter='all', report
 const t=(en,cn)=>zh?cn:en
 const labels=[...document.querySelectorAll('[data-zh]')]
 for(const el of labels)el.dataset.en=el.textContent
@@ -12,14 +13,12 @@ function scan(){
   return analyze(Array.from(inputs,([file,area])=>({file,text:area.value})))
 }
 
-function report(){
-  const result=scan()
-  return baseline?filterKnown(result,baseline):result
-}
-
 function update(){
-  const r=report()
-  $('base').textContent=baseline?t('Clear baseline','取消基线'):t('Set baseline','设为基线')
+  const result=scan()
+  report=baseline?filterKnown(result,baseline):result
+  const r=report
+  $('base').querySelector('span').textContent=baseline?t('Clear baseline','取消基线'):t('Set baseline','设为基线')
+  $('base').setAttribute('aria-pressed',String(!!baseline))
   $('heading').textContent=baseline?t('New findings','新增问题'):t('Findings','检查结果')
   $('count').textContent=r.issues.length
   $('aTokens').textContent='~'+r.files[0].tokens+' tokens'
@@ -27,9 +26,56 @@ function update(){
   $('summary').textContent=baseline?
     t(`${r.baseline.known} known · ${r.baseline.resolved} resolved`,`已有 ${r.baseline.known} 项 · 已解决 ${r.baseline.resolved} 项`):
     t(`~${r.tokens} tokens · ~${r.potentialSavings.tokens} repeated`,`约 ${r.tokens} tokens · 重复约 ${r.potentialSavings.tokens} tokens`)
+  if(!r.counts[filter])filter='all'
+  const tabs={all:t('All','全部'),conflict:t('Conflicts','冲突'),duplicate:t('Duplicates','重复'),length:t('Budget','超出预算')}
+  const buttons=[]
+  for(const [kind,title] of Object.entries(tabs)){
+    const count=kind==='all'?r.issues.length:r.counts[kind]
+    if(!count)continue
+    const btn=document.createElement('button'),n=document.createElement('small')
+    btn.dataset.kind=kind
+    n.textContent=count
+    btn.append(title,n)
+    btn.onclick=()=>{filter=kind;showIssues()}
+    buttons.push(btn)
+  }
+  $('filters').replaceChildren(...buttons)
+  showIssues()
+}
+
+function jumpTo({file,line}){
+  const area=inputs.get(file), rows=area.value.split('\n')
+  const start=rows.slice(0,line-1).reduce((n,row)=>n+row.length+1,0)
+  area.focus()
+  area.setSelectionRange(start,start+rows[line-1].length)
+  area.scrollTop=(line-1)*parseFloat(getComputedStyle(area).lineHeight)-area.clientHeight/2
+  area.scrollLeft=0
+  area.scrollIntoView({block:'nearest'})
+}
+
+function issueIcon(kind){
+  const paths={
+    conflict:'M12 3 2 20h20L12 3Zm0 6v5m0 3v.2',
+    duplicate:'M8 8h12v12H8zM4 15H3V3h12v1',
+    length:'M5 6h14M5 12h14M5 18h7m6-2v4m-2-2h4',
+    done:'m4 12 5 5L20 6'
+  }
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  const path=document.createElementNS(svg.namespaceURI,'path')
+  svg.setAttribute('class','icon')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  path.setAttribute('d',paths[kind])
+  svg.append(path)
+  return svg
+}
+
+function showIssues(){
+  for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn.dataset.kind===filter))
+  const visible=filter==='all'?report.issues:report.issues.filter(i=>i.kind===filter)
   const nodes=document.createDocumentFragment()
   const names={duplicate:t('Duplicate','重复'),conflict:t('Possible conflict','可能冲突'),length:t('Over budget','超过预算')}
-  for(const issue of r.issues.slice(0,100)){
+  for(const issue of visible.slice(0,100)){
     const btn=document.createElement('button')
     btn.className='issue '+issue.kind
     const label=document.createElement('strong'),msg=document.createElement('span'),where=document.createElement('small')
@@ -37,39 +83,108 @@ function update(){
     msg.textContent=issue.message
     const loc=x=>x.file+':'+x.line
     where.textContent=loc(issue)+(issue.related?'   ↔   '+loc(issue.related):'')
-    btn.append(label,msg,where)
-    btn.onclick=()=>{
-      const area=inputs.get(issue.file), rows=area.value.split('\n')
-      const start=rows.slice(0,issue.line-1).reduce((n,line)=>n+line.length+1,0)
-      area.focus()
-      area.setSelectionRange(start,start+rows[issue.line-1].length)
-    }
+    btn.append(issueIcon(issue.kind),label,msg,where)
+    btn.onclick=()=>jumpTo(issue)
     nodes.append(btn)
   }
-  if(!r.issues.length)nodes.append(t('No findings to review.','当前没有待检查的问题。'))
-  if(r.issues.length>100)nodes.append(t('Showing the first 100 findings.','仅展示前 100 项。'))
+  if(!visible.length){
+    const empty=document.createElement('p')
+    empty.className='empty'
+    empty.append(issueIcon('done'),t('No findings to review.','当前没有待检查的问题。'))
+    nodes.append(empty)
+  }
+  if(visible.length>100)nodes.append(t('Showing the first 100. Markdown includes all findings.','当前展示前 100 项，Markdown 包含全部问题。'))
   $('resultList').replaceChildren(nodes)
+  $('resultList').scrollTop=0
 }
+
 function translate(){
-  $('lang').textContent=t('中文','English')
+  $('lang').querySelector('span').textContent=t('中文','English')
   document.documentElement.lang=t('en','zh-CN')
+  document.title=t('AgentLint · Rule playground','AgentLint · 规则检查')
+  document.querySelector('.heading a').href='https://github.com/ShindaiAlice/AgentLint'+t('#try-it','/blob/main/README.zh-CN.md#快速试用')
   for(const el of labels)el.textContent=t(el.dataset.en,el.dataset.zh)
+  for(const [name,area] of inputs){
+    const btn=document.querySelector('[data-area="'+area.id+'"]')
+    btn.title=t('Load a file into ','导入文件到 ')+name
+    btn.setAttribute('aria-label',btn.title)
+  }
+  $('focus').title=t('Focus mode','专注模式')
+  $('focus').setAttribute('aria-label',$('focus').title)
+  $('file-error').textContent=''
+  $('download').title=t('Save all findings, regardless of the active filter','导出当前基线下的全部问题，不受筛选条件影响')
   update()
 }
-for(const el of inputs.values())el.oninput=update
+
+function lineNumbers(area){
+  const gutter=$(area.id+'-numbers')
+  const count=area.value.split('\n').length
+  if(Number(gutter.dataset.size)!==count){
+    gutter.dataset.size=count
+    gutter.parentElement.classList.toggle('wide',count>=1000)
+    gutter.textContent=Array.from({length:count},(_,i)=>i+1).join('\n')
+  }
+  gutter.scrollTop=area.scrollTop
+}
+
+for(const area of inputs.values()){
+  lineNumbers(area)
+  area.oninput=()=>{lineNumbers(area);update()}
+  area.onscroll=()=>{$(area.id+'-numbers').scrollTop=area.scrollTop}
+}
+
+for(const btn of document.querySelectorAll('.load')){
+  btn.onclick=()=>{
+    $('file').dataset.area=btn.dataset.area
+    $('file').click()
+  }
+}
+$('file').onchange=async e=>{
+  const file=e.target.files[0],area=$(e.target.dataset.area)
+  e.target.value=''
+  if(!file)return
+  $('file-error').textContent=''
+  const before=area.value
+  try{
+    if(file.size>1024*1024)throw Error()
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    if(text.includes('\0'))throw Error()
+    if(area.value!==before)return
+    area.value=text
+    area.scrollTop=area.scrollLeft=0
+    lineNumbers(area)
+    filter='all'
+    update()
+  }catch{
+    $('file-error').textContent=t('Choose a UTF-8 text file up to 1 MiB.','请选择不超过 1 MiB 的 UTF-8 文本文件。')
+  }
+}
 $('download').onclick=()=>{
-  const r=report()
-  const text=markdown($('redact').checked?redact(r):r,zh)
+  const text=markdown($('redact').checked?redact(report):report,zh)
   const a=document.createElement('a')
   a.download='agentlint.md'
   a.href=URL.createObjectURL(new Blob([text+'\n'],{type:'text/markdown;charset=utf-8'}))
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-$('base').onclick=()=>{baseline=baseline?null:scan().issues.map(issueKey);update()}
+$('focus').onclick=()=>{
+  const on=document.body.classList.toggle('focus')
+  $('focus').setAttribute('aria-pressed',String(on))
+}
+$('base').onclick=()=>{
+  baseline=baseline?null:scan().issues.map(issueKey)
+  filter='all'
+  update()
+}
 $('reset').onclick=()=>{
-  for(const el of inputs.values())el.value=el.defaultValue
+  for(const el of inputs.values()){
+    el.value=el.defaultValue
+    el.scrollTop=el.scrollLeft=0
+    lineNumbers(el)
+  }
+  $('file-error').textContent=''
   $('redact').checked=true
+  filter='all'
   baseline=null
   update()
 }

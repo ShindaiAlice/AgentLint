@@ -1,21 +1,27 @@
 # AgentLint Rules
 
-[在线试用](https://shindaialice.github.io/AgentLint/) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [26 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/AgentLint-zh.mp4)
+[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [26 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/AgentLint-zh.mp4)
 
 **老项目接入 CI，只拦新增问题。** 打开试用页，点「设为基线」，再重复一行规则。点击新增问题可以跳到对应行。网页和 CLI 使用同一个文本检查引擎。文件路径需要在本地使用 CLI 检查。
 
-[![AgentLint 在两份规则中发现两处冲突和一处重复](docs/playground-zh.png)](https://shindaialice.github.io/AgentLint/)
+[![AgentLint 在两份规则中发现两处冲突和一处重复](docs/playground-zh.png)](https://shindaialice.github.io/AgentLint/?lang=zh)
 
-无需模型、密钥或运行时依赖。用 Node.js 20 及以上版本在本地检查 AI 编程规则，默认只读。仅在明确要求创建基线时写入指定的新文件。
+## 在浏览器里检查
+
+把两份指令粘贴进编辑框，或点文件名旁的导入按钮选择 UTF-8 文本文件（每份最大 1 MiB）。点击「专注模式」可收起插画并扩大编辑区。用「冲突」或「重复」筛选列表，点击结果即可选中对应行。
+
+文件在当前标签页内处理。列表最多显示 100 项，下载的 Markdown 包含当前基线下的所有问题，界面筛选不影响导出。导出默认隐藏原文。[单文件版](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html)下载后双击即可断网使用。要自行打包，在源码目录运行 `npm run build:playground -- AgentLint.html`。
 
 ## 快速试用
+
+无需模型、密钥或运行时依赖。用 Node.js 20 及以上版本在本地检查 AI 编程规则，默认只读。仅在明确要求创建基线时写入指定的新文件。
 
 在源码目录执行 `npm run demo` 查看带问题的四文件示例，或用 `node cli.js 目标项目目录` 扫描自己的代码库。
 
 npm 上的 `agentlint` 已属于另一个项目。请先在目标项目安装 GitHub Release 中的包，再运行短命令。
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.3.0/agentlint-rules-0.3.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.4.0/agentlint-rules-0.4.0.tgz
 npx agentlint
 npx agentlint --max-tokens 1500 --strict
 npx agentlint --json
@@ -34,7 +40,7 @@ npx --offline agentlint --target apps/web --markdown --redact > review.md
 
 `--target` 相对于扫描根目录。检查文件所在目录（或指定目录）及其各级父目录，直到扫描根目录。不会继续向下扫描子项目、进入同级项目或跟随符号链接。沿途目录里的 Cursor 和 Copilot 规则会一起检查，未解析它们的 glob 条件和覆盖优先级。省略 `--target` 时保持原来的全量递归扫描。为每个目标分别维护基线。
 
-`--markdown` 输出 Markdown，可和 `--strict` 及基线搭配。`--redact` 隐藏问题正文和失效链接的目标，报告仍保留规则文件路径、行号、问题类型及统计数字。命令行默认显示原文。[在线版](https://shindaialice.github.io/AgentLint/)下载 Markdown 默认勾选「导出时隐藏原文」，网页上的文本仍可见。
+`--markdown` 输出 Markdown，可和 `--strict` 及基线搭配。`--redact` 隐藏问题正文和失效链接的目标，报告仍保留规则文件路径、行号、问题类型及统计数字。命令行默认显示原文。[在线版](https://shindaialice.github.io/AgentLint/?lang=zh)下载 Markdown 默认勾选「导出时隐藏原文」，网页上的文本仍可见。
 
 ## 只报告新增问题
 
@@ -64,7 +70,7 @@ npx --offline agentlint --baseline .agentlint-baseline.json --strict
 在已安装本包的 CI 中运行 `npx --offline agentlint --github --strict`。也可以在检出代码并配置 Node.js 20 以上版本后直接使用以下步骤。
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.3.0
+- uses: ShindaiAlice/AgentLint@v0.4.0
   with:
     strict: 'true'
     max-tokens: '2000'
@@ -73,4 +79,4 @@ npx --offline agentlint --baseline .agentlint-baseline.json --strict
     baseline: .agentlint-baseline.json # 全量检查时省略
 ~~~
 
-[自动化测试](.github/workflows/test.yml) · [英文说明](README.md) · [MIT 许可](LICENSE)
+[自动化测试](.github/workflows/test.yml) · [英文说明](README.md) · [代码许可 MIT](LICENSE) · [插画说明](docs/ARTWORK.md)

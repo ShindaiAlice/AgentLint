@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {lint} from './lint.js'
 
 function fixture(t,files){
@@ -17,6 +18,20 @@ function fixture(t,files){
   return dir
 }
 const cli=(...args)=>spawnSync(process.execPath,['cli.js',...args],{encoding:'utf8'})
+test('offline playground embeds all assets and pins script and style hashes',t=>{
+  const out=path.join(fixture(t,{}),'AgentLint.html')
+  const built=spawnSync(process.execPath,['scripts/build-playground.mjs',out],{encoding:'utf8'})
+  assert.equal(built.status,0,built.stderr)
+  const page=fs.readFileSync(out,'utf8')
+  assert.match(page,/src="data:image\/webp;base64,/)
+  assert.match(page,/src="data:image\/svg\+xml;base64,/)
+  assert.doesNotMatch(page,/<script[^>]+src=|(?:src|srcset)="(?!data:)|unsafe-inline/)
+  for(const tag of ['style','script']){
+    const [,source]=page.match(new RegExp('<'+tag+'[^>]*>([\\s\\S]+?)</'+tag+'>'))
+    const hash=createHash('sha256').update(source).digest('base64')
+    assert.ok(page.includes(tag+"-src 'sha256-"+hash+"'"))
+  }
+})
 test('demo exercises all four files and every finding',()=>{
   const r=lint('demo',70)
   assert.equal(r.files.length,4)

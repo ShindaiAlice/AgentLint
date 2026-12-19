@@ -1,6 +1,6 @@
 {
   "name": "agentlint-rules",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Offline linter for duplicated, conflicting and stale coding agent instructions",
   "type": "module",
   "license": "MIT",
@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "test": "node --test test.js",
+    "build:playground": "node scripts/build-playground.mjs",
     "demo": "node cli.js demo --max-tokens 70"
   },
   "engines": {
