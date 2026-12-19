@@ -116,3 +116,68 @@ test('a new file with a copy of an existing rule is reported independently',t=>{
   assert.equal(report.issues.length,1)
   assert.equal(report.issues[0].file,'CLAUDE.md')
 })
+
+test('target checks root and ancestor rules without comparing sibling projects',t=>{
+  const root=fixture(t,{
+    'AGENTS.md':'Run tests.',
+    '.cursor/rules/ui/forms.mdc':'Read docs/setup.md',
+    '.github/copilot-instructions.md':'Use the team guide.',
+    '.github/actions/other/AGENTS.md':'Use yarn.',
+    'docs/setup.md':'ok',
+    'apps/web/CLAUDE.md':'Use npm.',
+    'apps/web/.github/instructions/ts/lang.instructions.md':'Run tests.',
+    'apps/web/src/AGENTS.override.md':'Never run tests.',
+    'apps/web/src/index.ts':'',
+    'apps/web/src/child/AGENTS.md':'Use bun.',
+    'apps/web-extra/.cursor/rules/other.mdc':'Use pnpm.'
+  })
+  const scoped=lint(root,2000,'apps/web/src/index.ts')
+  assert.deepEqual(scoped.files.map(f=>f.file),[
+    '.cursor/rules/ui/forms.mdc','.github/copilot-instructions.md','AGENTS.md',
+    'apps/web/.github/instructions/ts/lang.instructions.md','apps/web/CLAUDE.md','apps/web/src/AGENTS.override.md'
+  ])
+  assert.deepEqual(scoped.counts,{duplicate:1,conflict:1,missing:0,length:0})
+  assert.deepEqual(scoped,lint(root,2000,'apps/web/src'))
+  assert.equal(lint(root,2000,'.').files.length,3)
+  assert.equal(lint(root).files.length,9)
+  const out=cli(root,'--target','apps/web','--json')
+  assert.equal(out.status,0)
+  assert.equal(JSON.parse(out.stdout).counts.conflict,0)
+})
+test('invalid targets fail explicitly and cannot silently fall back to the full scan',t=>{
+  const root=fixture(t,{'AGENTS.md':'Run tests','node_modules/foo/CLAUDE.md':'Hi'})
+  for(const target of ['','..','absent.js',root,'node_modules/foo']){
+    assert.equal(cli(root,'--target',target).status,2,target)
+  }
+})
+test('target rejects linked directories',t=>{
+  const root=fixture(t,{'sub/AGENTS.md':'Run tests'})
+  fs.symlinkSync(path.join(root,'sub'),path.join(root,'link'),process.platform==='win32'?'junction':'dir')
+  assert.throws(()=>lint(root,2000,'link'),/symlink/)
+})
+test('redaction applies after baseline matching and covers each output format',t=>{
+  const root=fixture(t,{'AGENTS.md':'Run internal-thing.\nRun internal-thing.'})
+  const baseline=path.join(root,'review.json')
+  const initial=cli(root,'--redact','--write-baseline',baseline)
+  assert.equal(initial.status,0)
+  assert.doesNotMatch(initial.stdout,/internal-thing/)
+  fs.appendFileSync(path.join(root,'AGENTS.md'),'\nRead `secret-doc.md`.')
+  for(const args of [[],['--github'],['--json'],['--markdown']]){
+    const result=cli(root,'--strict','--baseline',baseline,'--redact',...args)
+    assert.equal(result.status,1)
+    assert.doesNotMatch(result.stdout,/internal-thing|secret-doc/)
+    assert.match(result.stdout,/AGENTS\.md/)
+    assert.match(result.stdout,/\[redacted\]/)
+    if(args[0]==='--json')assert.deepEqual(JSON.parse(result.stdout).baseline,{known:1,new:1,resolved:0})
+    if(args[0]==='--markdown')assert.match(result.stdout,/1 new · 1 known · 0 resolved/)
+  }
+})
+test('Markdown quotes locations and excerpts, handles a clean scan and rejects mixed formats',t=>{
+  const dir=fixture(t,{'AGENTS.md':'Read [notes](a%60b.md)'})
+  const md=cli(dir,'--markdown')
+  assert.equal(md.status,0)
+  assert.match(md.stdout,/\*\*missing\*\* ` AGENTS\.md:1 ` — `` a`b\.md ``/)
+  assert.match(cli('demo/docs','--markdown').stdout,/No supported instruction files/)
+  assert.equal(cli(dir,'--markdown','--github').status,2)
+  assert.equal(cli(dir,'--markdown','--json').status,2)
+})

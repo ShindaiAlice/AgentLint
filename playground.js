@@ -1,4 +1,5 @@
 import {analyze,filterKnown,issueKey} from './engine.js'
+import {markdown,redact} from './report.js'
 
 const $=id=>document.getElementById(id)
 const inputs=new Map([['AGENTS.md',$('agents')],['CLAUDE.md',$('claude')]])
@@ -11,9 +12,13 @@ function scan(){
   return analyze(Array.from(inputs,([file,area])=>({file,text:area.value})))
 }
 
-function update(){
+function report(){
   const result=scan()
-  const r=baseline?filterKnown(result,baseline):result
+  return baseline?filterKnown(result,baseline):result
+}
+
+function update(){
+  const r=report()
   $('base').textContent=baseline?t('Clear baseline','取消基线'):t('Set baseline','设为基线')
   $('heading').textContent=baseline?t('New findings','新增问题'):t('Findings','检查结果')
   $('count').textContent=r.issues.length
@@ -52,9 +57,19 @@ function translate(){
   update()
 }
 for(const el of inputs.values())el.oninput=update
+$('download').onclick=()=>{
+  const r=report()
+  const text=markdown($('redact').checked?redact(r):r,zh)
+  const a=document.createElement('a')
+  a.download='agentlint.md'
+  a.href=URL.createObjectURL(new Blob([text+'\n'],{type:'text/markdown;charset=utf-8'}))
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
 $('base').onclick=()=>{baseline=baseline?null:scan().issues.map(issueKey);update()}
 $('reset').onclick=()=>{
   for(const el of inputs.values())el.value=el.defaultValue
+  $('redact').checked=true
   baseline=null
   update()
 }

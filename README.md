@@ -29,7 +29,7 @@ Potential savings       16% (~23 tokens)
 The npm name `agentlint` belongs to another project. Install this package locally **before** running the short command.
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/agentlint-rules-0.2.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.3.0/agentlint-rules-0.3.0.tgz
 npx agentlint
 npx agentlint --strict --max-tokens 1500
 npx agentlint --json
@@ -40,10 +40,26 @@ npx agentlint --json
 | directory | Scan here recursively, default current folder |
 | --max-tokens N | Per-file budget, default 2000 |
 | --strict | Exit 1 on findings. Otherwise a completed scan exits 0. Errors exit 2. |
+| --target PATH | Scan only the directory chain leading to an existing file or directory |
+| --markdown | Write a Markdown summary to stdout |
+| --redact | Replace diagnostic text across all formats after baseline comparison |
 | --json | Machine-readable files, estimates and diagnostics |
 | --github | Workflow warnings with relative paths and line numbers |
 | --write-baseline FILE | Create a new fingerprint file and show the full scan. Refuses to overwrite. |
 | --baseline FILE | Show only new findings. Combine with --strict to gate a pull request. |
+
+## Check one workspace
+
+If a frontend uses pnpm and a sibling service uses npm, inspect the rules on one path. Substitute an existing file or directory.
+
+~~~sh
+npx --offline agentlint --target apps/web/src/main.ts --strict
+npx --offline agentlint --target apps/web --markdown --redact > review.md
+~~~
+
+`--target` is relative to the scan root. It includes the containing directory of a file (or the named directory itself) and ancestors up to the root. It skips siblings and descendants, rejects symlinks and includes the Cursor and Copilot collections attached to those directories. It does not evaluate tool-specific globs or precedence. Keep a separate baseline for each target. Omit the flag for a recursive scan.
+
+Use `--redact` to hide diagnostic messages, including missing link targets. File paths, line numbers, issue kinds and statistics stay visible. The [playground](https://shindaialice.github.io/AgentLint/) exports the full Markdown report with excerpts hidden by default. The CLI includes excerpts unless you request redaction.
 
 ## Adopt gradually
 
@@ -61,14 +77,16 @@ With a baseline, `issues` and `counts` cover new findings. `baseline` reports ne
 After installing the package and making the dependency available to CI, run `npx --offline agentlint --github --strict` after checkout and dependency installation. Alternatively use this versioned action after checkout and Node setup:
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.2.0
+- uses: ShindaiAlice/AgentLint@v0.3.0
   with:
     strict: 'true'
     max-tokens: '2000'
+    redact: 'true'
+    # target: apps/web  # optional
     baseline: .agentlint-baseline.json # omit for a full check
 ~~~
 
-When vendoring the action copy `action.yml`, `lint.js`, `engine.js`, `baseline.js`, `cli.js`, `package.json` and `LICENSE`. The demo contains intentional findings. See [CI](.github/workflows/test.yml) for a package smoke test. Reports include rule excerpts, so choose log visibility appropriately.
+When vendoring the action copy `action.yml`, `lint.js`, `engine.js`, `report.js`, `baseline.js`, `cli.js`, `package.json` and `LICENSE`. The demo contains intentional findings. See [CI](.github/workflows/test.yml) for a package smoke test. Reports include rule excerpts, so choose log visibility appropriately.
 
 ## Interpretation
 

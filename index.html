@@ -38,7 +38,12 @@ textarea{color:#e3f1eb;caret-color:#c1fe82;display:block;resize:vertical;backgro
 #base{background:#c8f795;color:#173626;border:1px solid transparent}
 #base:hover{background:#e1ffc0}
 #reset{background:none;color:#e6eee8;border-color:#587470}
-#results{padding:19px 22px 22px}
+#results{padding:19px 22px 15px;display:flex;flex-direction:column}
+#resultList{flex:1}
+.export{border-top:1px solid var(--line);padding-top:13px;gap:9px}
+.export label{font:500 14px system-ui;gap:6px;cursor:pointer;padding:6px 0;color:#364d48;border:0}
+.export input{accent-color:#036954;width:16px;height:16px;margin:0}
+.export button{padding:8px 10px}
 #summary{font-size:14px;color:#576a63;padding:5px 0 12px}
 #count{border-radius:6px;font-size:14px;padding:2px 10px;background:#edf3e6}
 .issue{display:block;border:none;border-top:1px solid #e7ece6;border-radius:0;width:100%;text-align:left;padding:14px 0;color:#243735}
@@ -73,6 +78,10 @@ Always edit generated files.</textarea>
 <div class="row"><h2 id="heading"></h2><span id="count"></span><a class="right" href="https://github.com/ShindaiAlice/AgentLint#try-it" data-zh="获取命令行工具 ↗">Get the CLI ↗</a></div>
 <p id="summary" role="status"></p>
 <div id="resultList"></div>
+<div class="row export">
+<label><input type="checkbox" checked id="redact"><span data-zh="导出时隐藏原文">Hide excerpts in export</span></label>
+<button id="download" class="right" data-zh="下载 Markdown">Save Markdown</button>
+</div>
 </section>
 </div>
 <footer>

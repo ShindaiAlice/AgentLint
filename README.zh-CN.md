@@ -15,13 +15,26 @@
 npm 上的 `agentlint` 已属于另一个项目。请先在目标项目安装 GitHub Release 中的包，再运行短命令。
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/agentlint-rules-0.2.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.3.0/agentlint-rules-0.3.0.tgz
 npx agentlint
 npx agentlint --max-tokens 1500 --strict
 npx agentlint --json
 ~~~
 
 也可以在源码目录使用 `npm pack` 自行打包。
+
+## 只比较一个子项目的规则
+
+同一个仓库里，前端用 pnpm，服务端用 npm，分开检查可以减少无关的冲突。把下面的路径换成已存在的文件或目录。
+
+~~~sh
+npx --offline agentlint --target apps/web/src/main.ts --strict
+npx --offline agentlint --target apps/web --markdown --redact > review.md
+~~~
+
+`--target` 相对于扫描根目录。检查文件所在目录（或指定目录）及其各级父目录，直到扫描根目录。不会继续向下扫描子项目、进入同级项目或跟随符号链接。沿途目录里的 Cursor 和 Copilot 规则会一起检查，未解析它们的 glob 条件和覆盖优先级。省略 `--target` 时保持原来的全量递归扫描。为每个目标分别维护基线。
+
+`--markdown` 输出 Markdown，可和 `--strict` 及基线搭配。`--redact` 隐藏问题正文和失效链接的目标，报告仍保留规则文件路径、行号、问题类型及统计数字。命令行默认显示原文。[在线版](https://shindaialice.github.io/AgentLint/)下载 Markdown 默认勾选「导出时隐藏原文」，网页上的文本仍可见。
 
 ## 只报告新增问题
 
@@ -51,10 +64,12 @@ npx --offline agentlint --baseline .agentlint-baseline.json --strict
 在已安装本包的 CI 中运行 `npx --offline agentlint --github --strict`。也可以在检出代码并配置 Node.js 20 以上版本后直接使用以下步骤。
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.2.0
+- uses: ShindaiAlice/AgentLint@v0.3.0
   with:
     strict: 'true'
     max-tokens: '2000'
+    redact: 'true'
+    # target: apps/web  # 按需填写
     baseline: .agentlint-baseline.json # 全量检查时省略
 ~~~
 

@@ -10,6 +10,12 @@ inputs:
   baseline:
     description: Optional path to a reviewed AgentLint baseline. Only new findings are annotated.
     default: ''
+  target:
+    description: Optional file or directory relative to the project root
+    default: ''
+  redact:
+    description: Hide diagnostic messages while preserving file locations
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -18,8 +24,12 @@ runs:
         LIMIT: ${{ inputs.max-tokens }}
         STRICT: ${{ inputs.strict }}
         BASELINE: ${{ inputs.baseline }}
+        TARGET: ${{ inputs.target }}
+        REDACT: ${{ inputs.redact }}
       run: |
         flags=(--github --max-tokens "$LIMIT")
         if [[ "$STRICT" == true ]]; then flags+=(--strict); fi
         if [[ -n "$BASELINE" ]]; then flags+=("--baseline=$BASELINE"); fi
+        if [[ -n "$TARGET" ]]; then flags+=("--target=$TARGET"); fi
+        if [[ "$REDACT" == true ]]; then flags+=(--redact); fi
         node "$GITHUB_ACTION_PATH/cli.js" "${flags[@]}"
