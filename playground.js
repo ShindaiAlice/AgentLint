@@ -3,6 +3,7 @@ import {markdown,redact} from './report.js'
 
 const $=id=>document.getElementById(id)
 const inputs=new Map([['AGENTS.md',$('agents')],['CLAUDE.md',$('claude')]])
+const budget=2000
 const language=new URLSearchParams(window.location.search).get('lang')
 let zh=language==='zh'||(language!=='en'&&navigator.language.startsWith('zh')), baseline=null, filter='all', report
 const t=(en,cn)=>zh?cn:en
@@ -10,7 +11,16 @@ const labels=[...document.querySelectorAll('[data-zh]')]
 for(const el of labels)el.dataset.en=el.textContent
 
 function scan(){
-  return analyze(Array.from(inputs,([file,area])=>({file,text:area.value})))
+  return analyze(Array.from(inputs,([file,area])=>({file,text:area.value})),budget)
+}
+
+function showBudget(id,tokens){
+  const meter=$(id+'Budget'),label=$(id+'Tokens')
+  meter.max=budget
+  meter.value=tokens
+  meter.parentElement.classList.toggle('over',tokens>budget)
+  label.textContent='~'+tokens+' / '+budget+' tokens'
+  meter.parentElement.title=t('Estimated tokens / file budget','估算 token 用量 / 每份文件的预算')
 }
 
 function update(){
@@ -21,8 +31,8 @@ function update(){
   $('base').setAttribute('aria-pressed',String(!!baseline))
   $('heading').textContent=baseline?t('New findings','新增问题'):t('Findings','检查结果')
   $('count').textContent=r.issues.length
-  $('aTokens').textContent='~'+r.files[0].tokens+' tokens'
-  $('cTokens').textContent='~'+r.files[1].tokens+' tokens'
+  showBudget('a',r.files[0].tokens)
+  showBudget('c',r.files[1].tokens)
   $('summary').textContent=baseline?
     t(`${r.baseline.known} known · ${r.baseline.resolved} resolved`,`已有 ${r.baseline.known} 项 · 已解决 ${r.baseline.resolved} 项`):
     t(`~${r.tokens} tokens · ~${r.potentialSavings.tokens} repeated`,`约 ${r.tokens} tokens · 重复约 ${r.potentialSavings.tokens} tokens`)
@@ -43,12 +53,26 @@ function update(){
   showIssues()
 }
 
-function jumpTo({file,line}){
+function clearTarget(){
+  for(const marker of document.querySelectorAll('.gutter mark'))marker.replaceWith(marker.textContent)
+  for(const link of document.querySelectorAll('.locations [aria-current]'))link.removeAttribute('aria-current')
+}
+
+function jumpTo({file,line},link){
+  clearTarget()
   const area=inputs.get(file), rows=area.value.split('\n')
   const start=rows.slice(0,line-1).reduce((n,row)=>n+row.length+1,0)
-  area.focus()
+  const gutter=$(area.id+'-numbers'),numbers=gutter.textContent
+  // Keep the gutter as plain text even for large files, except for this one marker.
+  const position=('\n'+numbers+'\n').indexOf('\n'+line+'\n')
+  const mark=document.createElement('mark')
+  mark.textContent=line
+  gutter.replaceChildren(numbers.slice(0,position),mark,numbers.slice(position+String(line).length))
+  link.setAttribute('aria-current','location')
+  area.focus({preventScroll:true})
   area.setSelectionRange(start,start+rows[line-1].length)
   area.scrollTop=(line-1)*parseFloat(getComputedStyle(area).lineHeight)-area.clientHeight/2
+  gutter.scrollTop=area.scrollTop
   area.scrollLeft=0
   area.scrollIntoView({block:'nearest'})
 }
@@ -71,21 +95,33 @@ function issueIcon(kind){
 }
 
 function showIssues(){
+  clearTarget()
   for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn.dataset.kind===filter))
   const visible=filter==='all'?report.issues:report.issues.filter(i=>i.kind===filter)
   const nodes=document.createDocumentFragment()
   const names={duplicate:t('Duplicate','重复'),conflict:t('Possible conflict','可能冲突'),length:t('Over budget','超过预算')}
   for(const issue of visible.slice(0,100)){
+    const item=document.createElement('div'),locations=document.createElement('div')
+    item.className='finding'
+    locations.className='locations'
+    // The engine formats conflicts in original → current order.
+    for(const target of [issue.related,issue].filter(Boolean)){
+      const link=document.createElement('button')
+      link.className=inputs.get(target.file).id
+      link.textContent=target.file+':'+target.line
+      link.title=t('Go to ','定位到 ')+link.textContent
+      link.onclick=()=>jumpTo(target,link)
+      locations.append(link)
+    }
     const btn=document.createElement('button')
     btn.className='issue '+issue.kind
-    const label=document.createElement('strong'),msg=document.createElement('span'),where=document.createElement('small')
+    const label=document.createElement('strong'),msg=document.createElement('span')
     label.textContent=names[issue.kind]
     msg.textContent=issue.message
-    const loc=x=>x.file+':'+x.line
-    where.textContent=loc(issue)+(issue.related?'   ↔   '+loc(issue.related):'')
-    btn.append(issueIcon(issue.kind),label,msg,where)
-    btn.onclick=()=>jumpTo(issue)
-    nodes.append(btn)
+    btn.append(issueIcon(issue.kind),label,msg)
+    btn.onclick=()=>jumpTo(issue,locations.lastElementChild)
+    item.append(btn,locations)
+    nodes.append(item)
   }
   if(!visible.length){
     const empty=document.createElement('p')

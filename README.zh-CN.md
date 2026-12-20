@@ -1,6 +1,6 @@
 # AgentLint Rules
 
-[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [26 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.2.0/AgentLint-zh.mp4)
+[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [28 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.5.0/AgentLint-zh.mp4)
 
 **老项目接入 CI，只拦新增问题。** 打开试用页，点「设为基线」，再重复一行规则。点击新增问题可以跳到对应行。网页和 CLI 使用同一个文本检查引擎。文件路径需要在本地使用 CLI 检查。
 
@@ -8,7 +8,9 @@
 
 ## 在浏览器里检查
 
-把两份指令粘贴进编辑框，或点文件名旁的导入按钮选择 UTF-8 文本文件（每份最大 1 MiB）。点击「专注模式」可收起插画并扩大编辑区。用「冲突」或「重复」筛选列表，点击结果即可选中对应行。
+把两份指令粘贴进编辑框，或点文件名旁的导入按钮选择 UTF-8 文本文件（每份最大 1 MiB）。文件名旁显示估算的 token 用量，每份文件的默认预算为 2,000。点击「专注模式」可收起插画并扩大编辑区。
+
+先选「冲突」或「重复」，再点结果下方的文件名和行号。试试第一条冲突里的 `AGENTS.md:1` 和 `CLAUDE.md:1`，两次点击就能对照原句。行号与选中的文字会同时高亮。
 
 文件在当前标签页内处理。列表最多显示 100 项，下载的 Markdown 包含当前基线下的所有问题，界面筛选不影响导出。导出默认隐藏原文。[单文件版](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html)下载后双击即可断网使用。要自行打包，在源码目录运行 `npm run build:playground -- AgentLint.html`。
 
@@ -21,7 +23,7 @@
 npm 上的 `agentlint` 已属于另一个项目。请先在目标项目安装 GitHub Release 中的包，再运行短命令。
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.4.0/agentlint-rules-0.4.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.5.0/agentlint-rules-0.5.0.tgz
 npx agentlint
 npx agentlint --max-tokens 1500 --strict
 npx agentlint --json
@@ -70,7 +72,7 @@ npx --offline agentlint --baseline .agentlint-baseline.json --strict
 在已安装本包的 CI 中运行 `npx --offline agentlint --github --strict`。也可以在检出代码并配置 Node.js 20 以上版本后直接使用以下步骤。
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.4.0
+- uses: ShindaiAlice/AgentLint@v0.5.0
   with:
     strict: 'true'
     max-tokens: '2000'
