@@ -2,7 +2,7 @@
 
 Find stale paths, repeated instructions and contradictory directives before they reach a coding assistant. Runs locally with Node.js 20+, no dependencies, model calls or telemetry.
 
-[Try the playground](https://shindaialice.github.io/AgentLint/) · [Offline HTML](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [简体中文](README.zh-CN.md) · [Sample rules](demo) · [GitHub Action](action.yml) · [28s demo · 中文](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.5.0/AgentLint-zh.mp4)
+[Try the playground](https://shindaialice.github.io/AgentLint/) · [Offline HTML](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [简体中文](README.zh-CN.md) · [Sample rules](demo) · [GitHub Action](action.yml) · [36s demo · 中文](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/AgentLint-zh.mp4)
 
 **Already have hundreds of warnings?** Review them once, save a baseline and fail only on new findings. Try **Set baseline** in the playground, then repeat one line. Select the finding to jump to it. The playground runs the same text checks in your tab. File references require the CLI.
 
@@ -17,6 +17,15 @@ Filter by issue type, then select either file and line number beneath a finding.
 Files stay in the current tab. The list displays up to 100 results. Markdown includes every finding under the current baseline, regardless of the active filter. Excerpts are hidden by default.
 
 [Download the standalone page](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) and open it offline in a browser, or run `npm run build:playground -- AgentLint.html` from the source directory to build it yourself.
+
+### Move a baseline between the browser and CLI
+
+1. Open the root `AGENTS.md` and `CLAUDE.md`. Choose **Baseline file** to match your CLI `--max-tokens` setting. The default is 2,000 per file.
+2. **Save JSON** captures all findings. With an active baseline it saves the original snapshot so recent changes stay visible. Clear that baseline before taking a fresh snapshot.
+3. Run `node cli.js path/to/project --baseline agentlint-baseline.json --strict` against the same project. To go the other way, select **Load JSON** and choose the file created by `--write-baseline`. The browser accepts version 1 JSON up to 8 MiB.
+4. Imported entries from other files or filesystem checks can be absent in this view. The browser and exported report call them *unmatched*. Check the original repository with the CLI to verify fixes.
+
+The file stores only the version and finding fingerprints. Set the budget separately. Use the HTTPS site or offline HTML for local Web Crypto support. With `playwright-core` and a local browser installed, run `node scripts/transfer.cjs` to verify both directions. Set `BROWSER_CHANNEL` for a different Chromium channel.
 
 ## Try it
 
@@ -39,7 +48,7 @@ Potential savings       16% (~23 tokens)
 The npm name `agentlint` belongs to another project. Install this package locally **before** running the short command.
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.5.0/agentlint-rules-0.5.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/agentlint-rules-0.6.0.tgz
 npx agentlint
 npx agentlint --strict --max-tokens 1500
 npx agentlint --json
@@ -87,7 +96,7 @@ With a baseline, `issues` and `counts` cover new findings. `baseline` reports ne
 After installing the package and making the dependency available to CI, run `npx --offline agentlint --github --strict` after checkout and dependency installation. Alternatively use this versioned action after checkout and Node setup:
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.5.0
+- uses: ShindaiAlice/AgentLint@v0.6.0
   with:
     strict: 'true'
     max-tokens: '2000'

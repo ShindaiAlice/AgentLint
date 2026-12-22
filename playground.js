@@ -1,9 +1,10 @@
 import {analyze,filterKnown,issueKey} from './engine.js'
 import {markdown,redact} from './report.js'
+import {parseBaseline,encodeBaseline,fingerprints} from './portable.js'
 
 const $=id=>document.getElementById(id)
 const inputs=new Map([['AGENTS.md',$('agents')],['CLAUDE.md',$('claude')]])
-const budget=2000
+let budget=2000, imported=false, revision=0, transferId=0
 const language=new URLSearchParams(window.location.search).get('lang')
 let zh=language==='zh'||(language!=='en'&&navigator.language.startsWith('zh')), baseline=null, filter='all', report
 const t=(en,cn)=>zh?cn:en
@@ -23,9 +24,27 @@ function showBudget(id,tokens){
   meter.parentElement.title=t('Estimated tokens / file budget','估算 token 用量 / 每份文件的预算')
 }
 
-function update(){
+async function update(){
+  const id=++revision
   const result=scan()
-  report=baseline?filterKnown(result,baseline):result
+  if(imported){
+    $('download').disabled=true
+    $('results').setAttribute('aria-busy','true')
+    try{
+      const list=await fingerprints(result.issues.map(issueKey),globalThis.crypto?.subtle,()=>id===revision)
+      if(!list||id!==revision)return
+      const keys=new Map(result.issues.map((issue,i)=>[issue,list[i]]))
+      report=filterKnown(result,baseline,issue=>keys.get(issue))
+    }catch{
+      if(id!==revision)return
+      imported=false
+      baseline=null
+      report=result
+      $('file-error').textContent=t('Could not compare. Showing all findings.','无法对比，已显示全部结果。')
+    }
+  }else report=baseline?filterKnown(result,baseline):result
+  $('download').disabled=false
+  $('results').removeAttribute('aria-busy')
   const r=report
   $('base').querySelector('span').textContent=baseline?t('Clear baseline','取消基线'):t('Set baseline','设为基线')
   $('base').setAttribute('aria-pressed',String(!!baseline))
@@ -34,7 +53,8 @@ function update(){
   showBudget('a',r.files[0].tokens)
   showBudget('c',r.files[1].tokens)
   $('summary').textContent=baseline?
-    t(`${r.baseline.known} known · ${r.baseline.resolved} resolved`,`已有 ${r.baseline.known} 项 · 已解决 ${r.baseline.resolved} 项`):
+    t(`${r.baseline.known} known · ${r.baseline.resolved} ${imported?'unmatched here':'resolved'}`,
+      `已有 ${r.baseline.known} 项 · ${imported?'本页未匹配':'已解决'} ${r.baseline.resolved} 项`):
     t(`~${r.tokens} tokens · ~${r.potentialSavings.tokens} repeated`,`约 ${r.tokens} tokens · 重复约 ${r.potentialSavings.tokens} tokens`)
   if(!r.counts[filter])filter='all'
   const tabs={all:t('All','全部'),conflict:t('Conflicts','冲突'),duplicate:t('Duplicates','重复'),length:t('Budget','超出预算')}
@@ -195,13 +215,97 @@ $('file').onchange=async e=>{
     $('file-error').textContent=t('Choose a UTF-8 text file up to 1 MiB.','请选择不超过 1 MiB 的 UTF-8 文本文件。')
   }
 }
-$('download').onclick=()=>{
-  const text=markdown($('redact').checked?redact(report):report,zh)
+function saveFile(name,text,type){
   const a=document.createElement('a')
-  a.download='agentlint.md'
-  a.href=URL.createObjectURL(new Blob([text+'\n'],{type:'text/markdown;charset=utf-8'}))
+  a.download=name
+  a.href=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'}))
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('download').onclick=()=>{
+  const text=markdown($('redact').checked?redact(report):report,zh,imported)
+  saveFile('agentlint.md',text+'\n','text/markdown')
+}
+
+function transferStatus(text=''){
+  $('transferMessage').textContent=text
+  const n=baseline?baseline.length:scan().issues.length
+  $('snapshotTitle').textContent=(baseline?t('Active baseline','当前基线'):t('Current scan','本次检查'))+' · '+n+t(n===1?' finding':' findings',' 项')
+  $('snapshotText').textContent=baseline?
+    t('Save the original snapshot. Clear it first to capture your latest edits. Loading another file replaces it.',
+      '下载时保留原基线，不会收入新增问题。要更新基线请先取消。载入其他文件将替换当前基线。'):
+    t('Save all current findings or load a version 1 JSON file from AgentLint to see what changed.',
+      '下载本次检查的全部问题指纹，或载入 AgentLint 的版本 1 基线，只查看新增问题。')
+}
+function transferBusy(value){
+  for(const id of ['openBaseline','saveBaseline','applyLimit','limit'])$(id).disabled=value
+}
+$('portable').onclick=()=>{
+  transferId++
+  $('limit').value=budget
+  transferBusy(false)
+  transferStatus()
+  $('transfer').showModal()
+}
+$('closeTransfer').onclick=()=>$('transfer').close()
+function applyBudget(){
+  if(!$('limit').reportValidity())return false
+  const next=$('limit').valueAsNumber
+  if(!Number.isSafeInteger(next)||next<1)return false
+  if(next!==budget){budget=next;update()}
+  return true
+}
+$('limits').onsubmit=e=>{
+  e.preventDefault()
+  if(applyBudget()) transferStatus(t('Applied to both files.','已应用到两份文件。'))
+}
+function available(){
+  if(globalThis.crypto?.subtle)return true
+  transferStatus(t('Open the HTTPS site or offline HTML in a modern browser.','请用新版浏览器打开 HTTPS 网页或单文件离线版。'))
+  return false
+}
+$('saveBaseline').onclick=async()=>{
+  if(!available()||!applyBudget())return
+  const id=++transferId
+  const active=()=>id===transferId&&$('transfer').open
+  transferBusy(true)
+  try{
+    const ids=imported?baseline:await fingerprints(baseline||scan().issues.map(issueKey),crypto.subtle,active)
+    if(!active()||!ids)return
+    saveFile('agentlint-baseline.json',encodeBaseline(ids),'application/json')
+    transferStatus(t('Download requested. Use --baseline with this file.','已请求下载。在命令行用 --baseline 指定此文件。'))
+  }catch{
+    if(active())transferStatus(t('Could not save the baseline.','无法保存基线。'))
+  }finally{if(active())transferBusy(false)}
+}
+$('openBaseline').onclick=()=>{
+  if(available()&&$('limit').reportValidity())$('baselineFile').click()
+}
+$('baselineFile').onchange=async e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file||!available())return
+  if(file.size>8*1024*1024){
+    transferStatus(t('Choose a JSON file up to 8 MiB.','请选择不超过 8 MiB 的 JSON 文件。'))
+    return
+  }
+  const id=++transferId
+  transferBusy(true)
+  try{
+    const keys=parseBaseline(await file.text())
+    if(id!==transferId||!$('transfer').open)return
+    transferBusy(false)
+    if(!applyBudget())return
+    baseline=keys
+    imported=true
+    filter='all'
+    $('file-error').textContent=''
+    $('transfer').close()
+    update()
+  }catch{
+    if(id===transferId)transferStatus(t('Invalid AgentLint baseline. The previous baseline is unchanged.',
+      '基线格式无效。原有基线已保留。'))
+  }finally{if(id===transferId)transferBusy(false)}
 }
 $('focus').onclick=()=>{
   const on=document.body.classList.toggle('focus')
@@ -209,6 +313,7 @@ $('focus').onclick=()=>{
 }
 $('base').onclick=()=>{
   baseline=baseline?null:scan().issues.map(issueKey)
+  imported=false
   filter='all'
   update()
 }
@@ -222,6 +327,8 @@ $('reset').onclick=()=>{
   $('redact').checked=true
   filter='all'
   baseline=null
+  imported=false
+  budget=2000
   update()
 }
 $('lang').onclick=()=>{zh=!zh;translate()}

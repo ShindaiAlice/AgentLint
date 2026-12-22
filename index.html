@@ -110,6 +110,7 @@ Always edit generated files.</textarea></div>
       <div id="file-error" role="alert"></div>
       <div class="tools">
         <button id="base" class="primary" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span>Set baseline</span></button>
+        <button id="portable" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-zh="基线文件">Baseline file</span></button>
         <button id="reset"><svg class="icon" aria-hidden="true"><use href="#i-return"/></svg><span data-zh="恢复示例">Reset example</span></button>
       </div>
     </section>
@@ -130,10 +131,34 @@ Always edit generated files.</textarea></div>
   <footer>
     <p><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span data-zh="仅在本页检查，刷新后清空。">Checks run in this tab. Reload to clear.</span></p>
     <details><summary><span data-zh="如何使用基线">How baselines work</span></summary>
-      <p data-zh="设为基线后，列表只显示新增问题。不同工具的规则可能有意不同，请结合适用范围判断。网页只比较文本和估算用量，本地 CLI 还可以检查路径、保存基线和接入持续集成。">Set a baseline to show only new findings. Rules for different tools can intentionally differ. Use the CLI to resolve paths, save a baseline or check pull requests.</p>
+      <p data-zh="设为基线后，列表只显示新增问题。点击「基线文件」可以下载或载入 JSON，调整每份文件的预算。网页只比较根目录两份文本和估算用量。完整仓库和路径检查请用 CLI。">Set a baseline to show only new findings. Baseline file lets you transfer a JSON snapshot and change the per-file budget. This view checks two root files. Use the CLI to check paths and other files.</p>
     </details>
   </footer>
 </main>
+<dialog id="transfer" aria-labelledby="transferTitle">
+  <div class="row">
+    <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+    <h2 id="transferTitle" data-zh="基线文件与预算">Baseline file and budget</h2>
+    <button id="closeTransfer" class="right" data-zh="关闭">Close</button>
+  </div>
+  <p data-zh="网页只比较根目录的 AGENTS.md 和 CLAUDE.md。导入 CLI 基线后，本页未匹配的记录还需在原仓库检查。" >This view compares AGENTS.md and CLAUDE.md at the root. After importing a CLI baseline, check unmatched entries in the original repository.</p>
+  <form id="limits">
+    <label for="limit" data-zh="每份文件的 token 预算">Token budget per file</label>
+    <input type="number" id="limit" min="1" max="9007199254740991" step="1" required>
+    <button type="submit" id="applyLimit" data-zh="应用">Apply</button>
+  </form>
+  <div class="snapshot">
+    <strong id="snapshotTitle"></strong>
+    <p id="snapshotText"></p>
+    <div class="row">
+      <button id="saveBaseline" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-zh="下载 JSON">Save JSON</span></button>
+      <button id="openBaseline"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span data-zh="载入 JSON">Load JSON</span></button>
+      <input type="file" id="baselineFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <p id="transferMessage" role="status"></p>
+  <p data-zh="文件只含版本和问题指纹。预算另行设置。指纹不包含原文，仍请谨慎分享。">The file stores a version and finding fingerprints. Set the same budget separately. Treat fingerprints as sensitive even though the text is omitted.</p>
+</dialog>
 <script type="module" src="playground.js"></script>
 </body>
 </html>

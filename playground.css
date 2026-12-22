@@ -102,6 +102,35 @@ textarea::selection{background:#624978;color:white}
 .primary:hover{background:#ffe8bd}
 .primary[aria-pressed=true]{background:#4a3954;color:#ffdfab}
 #reset{color:#d3cfe8}
+#portable{color:#ddd6ff;border:1px solid var(--rule);border-radius:10px}
+#transfer{color:var(--ink);font-family:var(--sans);width:min(470px,94vw);padding:22px 24px;border:1px solid #6d6192;
+  border-radius:19px;background:radial-gradient(ellipse at 0 0,#3b305a,transparent 72%),#181932;box-shadow:0 24px 90px #080923bb}
+#transfer::backdrop{background:#08091bbb}
+#transfer .row{gap:9px;flex-wrap:wrap}
+#transfer .icon{color:var(--gold)}
+#transfer .primary .icon{color:inherit}
+#transfer h2{margin:0}
+#transfer p{font-size:14px;line-height:1.65;color:#cfcee3;margin:14px 0 0}
+#limits{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-block:19px;flex-wrap:wrap}
+#limits label{font-size:14px}
+#limit{border-radius:8px;border:1px solid #9386bb;background:#14162e;color:var(--ink);font:15px var(--mono);padding:9px;width:110px}
+#limits button,#openBaseline{border-color:#897eae}
+#transfer .snapshot{padding:17px;border-radius:13px;background:#0d112978;border:1px solid var(--rule)}
+#transfer .snapshot p{margin:7px 0 16px}
+#transferMessage:not(:empty){color:var(--gold)}
+#transfer button:disabled{opacity:.5;cursor:wait}
+@media(max-width:1060px){
+  .tools button{font-size:13px;padding-inline:9px}
+  .tools button:not(.primary) svg{display:none}
+}
+@media(max-width:445px){
+  .tools{justify-content:center}
+  #transfer{padding:15px}
+  #transfer h2{font-size:16px}
+  #transfer button{font-size:13px;padding-inline:8px}
+  #transfer .snapshot{padding:13px}
+  #limits label{width:100%}
+}
 #file-error:not(:empty){color:#ffc2aa;padding:10px 18px}
 .heading{padding:15px 20px 10px;gap:10px}
 .heading>.icon{color:var(--gold);width:28px;height:28px;filter:drop-shadow(0 0 7px #ffca7045)}
@@ -219,6 +248,12 @@ details p{padding-top:12px;line-height:1.75}
   .filebar label{padding-inline:9px}
   .usage small{font-size:10px}
   #filters button{font-size:12px;gap:4px}
+}
+@media(max-width:365px){
+  .tools{padding-inline:6px;gap:4px}
+  .tools button{padding-inline:5px}
+  .tools button.primary svg{display:none}
+  #transfer .row{gap:4px}
 }
 @media(forced-colors:active){
   .panel,#filters button[aria-pressed=true],.locations [aria-current]{border-color:Highlight}

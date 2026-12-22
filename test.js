@@ -6,6 +6,9 @@ import os from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {lint} from './lint.js'
+import {analyze,issueKey} from './engine.js'
+import {parseBaseline,encodeBaseline,fingerprints} from './portable.js'
+import {markdown} from './report.js'
 
 function fixture(t,files){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'agentlint-'))
@@ -18,6 +21,37 @@ function fixture(t,files){
   return dir
 }
 const cli=(...args)=>spawnSync(process.execPath,['cli.js',...args],{encoding:'utf8'})
+test('browser and CLI baselines agree for Unicode, multiplicity and customized budgets',async t=>{
+  const files={'AGENTS.md':'Use npm.\n避免修改生成文件。\n避免修改生成文件。\n',
+    'CLAUDE.md':'Use pnpm.\n避免修改生成文件。\n避免修改生成文件。\n'}
+  const dir=fixture(t,files)
+  const scan=analyze(Object.entries(files).map(([file,text])=>({file,text})),5)
+  const ids=await fingerprints(scan.issues.map(issueKey))
+  const baseline=path.join(dir,'from-cli.json')
+  const generated=cli(dir,'--write-baseline',baseline,'--max-tokens','5')
+  assert.equal(generated.status,0,generated.stderr)
+  const contents=fs.readFileSync(baseline,'utf8')
+  assert.equal(encodeBaseline(ids),contents)
+  assert.deepEqual(parseBaseline('\uFEFF'+contents),ids.slice().sort())
+  assert.ok(ids.length>new Set(ids).size)
+  assert.ok(!contents.includes('生成文件'))
+  fs.writeFileSync(baseline,encodeBaseline(ids))
+  assert.equal(cli(dir,'--strict','--baseline',baseline,'--max-tokens','5').status,0)
+})
+test('invalid data and stale browser work do not produce baseline snapshots',async()=>{
+  for(const raw of ['null','{}','{}x','{"version":2,"findings":[]}','{"version":1,"findings":[5]}']){
+    assert.throws(()=>parseBaseline(raw),/baseline/)
+  }
+  assert.deepEqual(parseBaseline(encodeBaseline([])),[])
+  assert.equal(await fingerprints(['a'],globalThis.crypto.subtle,()=>false),null)
+  await assert.rejects(fingerprints([],null),/unavailable/)
+})
+test('partial Markdown comparisons do not mark unmatched repository issues resolved',()=>{
+  const r={...analyze([]),baseline:{known:0,new:0,resolved:8}}
+  assert.match(markdown(r,false,true),/8 unmatched in this view/)
+  assert.match(markdown(r,true,true),/本页未匹配 8 项/)
+  assert.match(markdown(r,false),/8 resolved/)
+})
 test('offline playground embeds all assets and pins script and style hashes',t=>{
   const out=path.join(fixture(t,{}),'AgentLint.html')
   const built=spawnSync(process.execPath,['scripts/build-playground.mjs',out],{encoding:'utf8'})

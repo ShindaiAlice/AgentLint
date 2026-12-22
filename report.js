@@ -11,14 +11,14 @@ function code(value){
   return fence+' '+text+' '+fence
 }
 
-export function markdown(r,zh=false){
+export function markdown(r,zh=false,partial=false){
   const labels={conflict:'可能冲突',duplicate:'重复',length:'超过预算',missing:'缺失引用'}
   const lines=['## AgentLint','',zh?
     `${r.files.length} 份文件 · 约 ${r.tokens} tokens · ${r.issues.length} 个问题`:
     `${r.files.length} files · ~${r.tokens} tokens · ${r.issues.length} findings`]
   const b=r.baseline
-  if(b)lines.push('',zh?`新增 ${b.new} 项 · 已有 ${b.known} 项 · 已解决 ${b.resolved} 项`:
-    `${b.new} new · ${b.known} known · ${b.resolved} resolved`)
+  if(b)lines.push('',zh?`新增 ${b.new} 项 · 已有 ${b.known} 项 · ${partial?'本页未匹配':'已解决'} ${b.resolved} 项`:
+    `${b.new} new · ${b.known} known · ${b.resolved} ${partial?'unmatched in this view':'resolved'}`)
   lines.push('')
   for(const issue of r.issues){
     const other=issue.related?' ↔ '+code(location(issue.related)):''

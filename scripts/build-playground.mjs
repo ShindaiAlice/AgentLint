@@ -11,8 +11,8 @@ const uri=(name,type)=>'data:image/'+type+';base64,'+read(name).toString('base64
 const hash=s=>"'sha256-"+createHash('sha256').update(s).digest('base64')+"'"
 
 const css=text('playground.css')
-const js=["'use strict'",...['engine.js','report.js','playground.js'].map(name=>text(name)
-  .replace(/^import \{[^}]+\} from '\.\/(?:engine|report)\.js'\s*$/gm,'')
+const js=["'use strict'",...['engine.js','report.js','portable.js','playground.js'].map(name=>text(name)
+  .replace(/^import \{[^}]+\} from '\.\/(?:engine|report|portable)\.js'\s*$/gm,'')
   .replace(/^export (?=function |const )/gm,''))].join('\n')
 new Script(js) // Fail the build on conflicting bindings or unbundled imports.
 if(/<\/script/i.test(js)||/<\/style/i.test(css))throw Error('Unsafe inline closing tag')

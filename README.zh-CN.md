@@ -1,6 +1,6 @@
 # AgentLint Rules
 
-[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [28 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.5.0/AgentLint-zh.mp4)
+[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [36 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/AgentLint-zh.mp4)
 
 **老项目接入 CI，只拦新增问题。** 打开试用页，点「设为基线」，再重复一行规则。点击新增问题可以跳到对应行。网页和 CLI 使用同一个文本检查引擎。文件路径需要在本地使用 CLI 检查。
 
@@ -14,6 +14,15 @@
 
 文件在当前标签页内处理。列表最多显示 100 项，下载的 Markdown 包含当前基线下的所有问题，界面筛选不影响导出。导出默认隐藏原文。[单文件版](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html)下载后双击即可断网使用。要自行打包，在源码目录运行 `npm run build:playground -- AgentLint.html`。
 
+### 网页与命令行共用基线
+
+1. 在网页中打开根目录的 `AGENTS.md` 与 `CLAUDE.md`。点 **基线文件**，把每份文件的预算调成与命令行 `--max-tokens` 相同的数值，默认 2000。
+2. 点 **下载 JSON** 保存全部问题的指纹。如果已经设置或导入基线，下载的是原快照。要把当前修改纳入新基线，先点「取消基线」，再下载。
+3. 在同一项目中运行 `node cli.js path/to/project --baseline agentlint-baseline.json --strict`。反过来也可以把 CLI 通过 `--write-baseline` 生成的文件载入网页，支持 8 MiB 以内的版本 1 JSON。
+4. 浏览器只检查这两个文件的文本。CLI 从其他文件或路径检查中得到的记录可能在这里没有对应项，因此导入后会显示「本页未匹配」。请在原项目里运行 CLI 确认是否解决。
+
+文件只存版本和问题指纹，预算需要另设。网页端用浏览器自带的 Web Crypto 在本机计算指纹，请使用 HTTPS 页面或离线版。可用已安装的 `playwright-core` 和 Edge 执行 `node scripts/transfer.cjs` 验证双向交换。
+
 ## 快速试用
 
 无需模型、密钥或运行时依赖。用 Node.js 20 及以上版本在本地检查 AI 编程规则，默认只读。仅在明确要求创建基线时写入指定的新文件。
@@ -23,7 +32,7 @@
 npm 上的 `agentlint` 已属于另一个项目。请先在目标项目安装 GitHub Release 中的包，再运行短命令。
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.5.0/agentlint-rules-0.5.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/agentlint-rules-0.6.0.tgz
 npx agentlint
 npx agentlint --max-tokens 1500 --strict
 npx agentlint --json
@@ -72,7 +81,7 @@ npx --offline agentlint --baseline .agentlint-baseline.json --strict
 在已安装本包的 CI 中运行 `npx --offline agentlint --github --strict`。也可以在检出代码并配置 Node.js 20 以上版本后直接使用以下步骤。
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.5.0
+- uses: ShindaiAlice/AgentLint@v0.6.0
   with:
     strict: 'true'
     max-tokens: '2000'
