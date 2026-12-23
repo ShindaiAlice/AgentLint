@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {analyze} from './engine.js'
+import {analyze,parsePackageScripts} from './engine.js'
 
 const skip = new Set(['.git','node_modules','dist','build','coverage','vendor','.next','.venv','.cache'])
 // A target narrows the directory chain without interpreting tool-specific globs.
@@ -61,7 +61,28 @@ function missing(root,dir,v){
   return local
 }
 
-export function lint(directory='.',maxTokens=2000,target){
+function scriptResolver(root){
+  const cache=new Map()
+  function lookup(dir){
+    if(cache.has(dir))return cache.get(dir)
+    const manifest=path.join(dir,'package.json')
+    const stat=fs.lstatSync(manifest,{throwIfNoEntry:false})
+    let pkg=null
+    if(!stat){
+      if(dir!==root)pkg=lookup(path.dirname(dir))
+    }else if(stat.isFile()){
+      const relative=path.relative(root,manifest).split(path.sep).join('/')
+      pkg=parsePackageScripts(fs.readFileSync(manifest,'utf8'),relative)
+    }
+    // A symlink or non-file stops the lookup. Never silently fall back to
+    // another package if this package's manifest could not be verified.
+    cache.set(dir,pkg)
+    return pkg
+  }
+  return file=>lookup(path.dirname(path.join(root,file)))
+}
+
+export function lint(directory='.',maxTokens=2000,target,checkScripts=false){
   const root=fs.realpathSync(directory)
   const chain=target===undefined?null:targetChain(root,target)
   function* sources(){
@@ -71,5 +92,6 @@ export function lint(directory='.',maxTokens=2000,target){
       yield {file,text}
     }
   }
-  return analyze(sources(),maxTokens,(file,ref)=>missing(root,path.dirname(path.join(root,file)),ref))
+  return analyze(sources(),maxTokens,(file,ref)=>missing(root,path.dirname(path.join(root,file)),ref),
+    checkScripts?scriptResolver(root):undefined)
 }

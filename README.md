@@ -1,12 +1,26 @@
 # AgentLint Rules
 
-Find stale paths, repeated instructions and contradictory directives before they reach a coding assistant. Runs locally with Node.js 20+, no dependencies, model calls or telemetry.
+Find undeclared npm scripts, stale paths, repeated instructions and contradictory directives before they reach a coding assistant. Runs locally with Node.js 20+, no dependencies, model calls or telemetry.
 
-[Try the playground](https://shindaialice.github.io/AgentLint/) · [Offline HTML](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [简体中文](README.zh-CN.md) · [Sample rules](demo) · [GitHub Action](action.yml) · [36s demo · 中文](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/AgentLint-zh.mp4)
+[Try the playground](https://shindaialice.github.io/AgentLint/) · [Offline HTML](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [简体中文](README.zh-CN.md) · [Sample rules](demo) · [GitHub Action](action.yml) · [Demo · 中文](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.7.0/AgentLint-zh.mp4)
 
 **Already have hundreds of warnings?** Review them once, save a baseline and fail only on new findings. Try **Set baseline** in the playground, then repeat one line. Select the finding to jump to it. The playground runs the same text checks in your tab. File references require the CLI.
 
 [![AgentLint comparing two instruction files with one duplicate and two conflicts](docs/playground.png)](https://shindaialice.github.io/AgentLint/)
+
+## Does that script still exist?
+
+[Try the package example](https://shindaialice.github.io/AgentLint/?lang=en&example=scripts). The fourth line says to run `npm run verify`, but the example only defines `build`, `lint` and `test`. Select the finding to jump to the line. In your own project, check what the intended task should do before editing the rule.
+
+~~~sh
+node cli.js path/to/project --scripts --strict
+node cli.js path/to/project --target apps/web --scripts --json
+~~~
+
+- The optional check recognizes literal [npm run](https://docs.npmjs.com/cli/v11/commands/npm-run/) and [pnpm run](https://pnpm.io/cli/run) commands, including `run-script`, in inline code, standalone instructions, shell fences and unlabelled fences. It checks script names only and never executes a command. A script can still fail for other reasons.
+- Each instruction file uses its nearest package.json at or below the scan root. Missing manifests count as unverified references. A symlink stops the lookup. Invalid manifests used for a check produce an input error. The browser accepts one optional root package.json up to 1 MiB. [Screenshot](docs/scripts.png)
+- Use simple literal names. Directory changes, dynamic names, workspace flags and optional commands such as `npm run build --if-present` are outside this check. There is no shell interpreter or workspace expansion.
+- Script checks are off by default. Use the same setting when writing and reading a baseline. Add `scripts: 'true'` to the action to enable the check. Run `node scripts/packages.cjs` with Playwright Core to exercise the offline HTML and CLI together.
 
 ## In the browser
 
@@ -48,7 +62,7 @@ Potential savings       16% (~23 tokens)
 The npm name `agentlint` belongs to another project. Install this package locally **before** running the short command.
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/agentlint-rules-0.6.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.7.0/agentlint-rules-0.7.0.tgz
 npx agentlint
 npx agentlint --strict --max-tokens 1500
 npx agentlint --json
@@ -96,16 +110,17 @@ With a baseline, `issues` and `counts` cover new findings. `baseline` reports ne
 After installing the package and making the dependency available to CI, run `npx --offline agentlint --github --strict` after checkout and dependency installation. Alternatively use this versioned action after checkout and Node setup:
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.6.0
+- uses: ShindaiAlice/AgentLint@v0.7.0
   with:
     strict: 'true'
+    scripts: 'true'
     max-tokens: '2000'
     redact: 'true'
     # target: apps/web  # optional
     baseline: .agentlint-baseline.json # omit for a full check
 ~~~
 
-When vendoring the action copy `action.yml`, `lint.js`, `engine.js`, `report.js`, `baseline.js`, `cli.js`, `package.json` and `LICENSE`. The demo contains intentional findings. See [CI](.github/workflows/test.yml) for a package smoke test. Reports include rule excerpts, so choose log visibility appropriately.
+When vendoring the action copy `action.yml`, `lint.js`, `engine.js`, `report.js`, `baseline.js`, `portable.js`, `cli.js`, `package.json` and `LICENSE`. The demo contains intentional findings. See [CI](.github/workflows/test.yml) for a package smoke test. Reports include rule excerpts, so choose log visibility appropriately.
 
 ## Interpretation
 

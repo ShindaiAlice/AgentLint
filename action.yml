@@ -7,6 +7,9 @@ inputs:
   strict:
     description: Fail on findings
     default: 'false'
+  scripts:
+    description: Check npm run and pnpm run references against package.json without executing them
+    default: 'false'
   baseline:
     description: Optional path to a reviewed AgentLint baseline. Only new findings are annotated.
     default: ''
@@ -23,12 +26,14 @@ runs:
       env:
         LIMIT: ${{ inputs.max-tokens }}
         STRICT: ${{ inputs.strict }}
+        SCRIPTS: ${{ inputs.scripts }}
         BASELINE: ${{ inputs.baseline }}
         TARGET: ${{ inputs.target }}
         REDACT: ${{ inputs.redact }}
       run: |
         flags=(--github --max-tokens "$LIMIT")
         if [[ "$STRICT" == true ]]; then flags+=(--strict); fi
+        if [[ "$SCRIPTS" == true ]]; then flags+=(--scripts); fi
         if [[ -n "$BASELINE" ]]; then flags+=("--baseline=$BASELINE"); fi
         if [[ -n "$TARGET" ]]; then flags+=("--target=$TARGET"); fi
         if [[ "$REDACT" == true ]]; then flags+=(--redact); fi

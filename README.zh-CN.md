@@ -1,10 +1,24 @@
 # AgentLint Rules
 
-[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [36 秒中文演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/AgentLint-zh.mp4)
+[在线试用](https://shindaialice.github.io/AgentLint/?lang=zh) · [下载离线检查器](https://github.com/ShindaiAlice/AgentLint/releases/latest/download/AgentLint.html) · [命令行安装包](https://github.com/ShindaiAlice/AgentLint/releases/latest) · [English](README.md) · [中文操作演示](https://github.com/ShindaiAlice/AgentLint/releases/download/v0.7.0/AgentLint-zh.mp4)
 
 **老项目接入 CI，只拦新增问题。** 打开试用页，点「设为基线」，再重复一行规则。点击新增问题可以跳到对应行。网页和 CLI 使用同一个文本检查引擎。文件路径需要在本地使用 CLI 检查。
 
 [![AgentLint 在两份规则中发现两处冲突和一处重复](docs/playground-zh.png)](https://shindaialice.github.io/AgentLint/?lang=zh)
+
+## 规则里说的脚本还在吗？
+
+[打开脚本示例](https://shindaialice.github.io/AgentLint/?lang=zh&example=scripts)。AGENTS.md 第四行要求执行 `npm run verify`，示例清单只声明了 `build`、`lint` 和 `test`。点「未声明的脚本」即可定位原句。修改真实项目的规则前，请先核对原来要完成的任务。
+
+~~~sh
+node cli.js path/to/project --scripts --strict
+node cli.js path/to/project --target apps/web --scripts --json
+~~~
+
+- 选填检查支持 [npm run](https://docs.npmjs.com/cli/v11/commands/npm-run/) 和 [pnpm run](https://pnpm.io/cli/run) 及其 `run-script` 写法。在行内代码、单独指令、命令行代码块和未标语言的代码块中匹配。只看脚本名，不执行命令，也不验证脚本能否成功运行。
+- CLI 从每份规则所在目录向上查找最近的 package.json，最多到扫描根目录。找不到清单的命令计入「未核对」，遇到符号链接就停止查找。用到的清单格式错误时返回 2。网页可导入一份根目录下的 UTF-8 package.json，上限 1 MiB。[查看界面](docs/scripts-zh.png)
+- 适合显式写出的简单脚本名。复杂的工作目录切换、变量、指定工作区和带 `--if-present` 的可选命令不在检查范围内。
+- 默认关闭脚本检查。创建和读取基线时请保持相同设置。在 GitHub Action 中加 `scripts: 'true'` 即可启用。安装 Playwright Core 后可运行 `node scripts/packages.cjs` 验证离线页面与 CLI 的结果。
 
 ## 在浏览器里检查
 
@@ -32,7 +46,7 @@
 npm 上的 `agentlint` 已属于另一个项目。请先在目标项目安装 GitHub Release 中的包，再运行短命令。
 
 ~~~sh
-npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.6.0/agentlint-rules-0.6.0.tgz
+npm install -D https://github.com/ShindaiAlice/AgentLint/releases/download/v0.7.0/agentlint-rules-0.7.0.tgz
 npx agentlint
 npx agentlint --max-tokens 1500 --strict
 npx agentlint --json
@@ -81,9 +95,10 @@ npx --offline agentlint --baseline .agentlint-baseline.json --strict
 在已安装本包的 CI 中运行 `npx --offline agentlint --github --strict`。也可以在检出代码并配置 Node.js 20 以上版本后直接使用以下步骤。
 
 ~~~yaml
-- uses: ShindaiAlice/AgentLint@v0.6.0
+- uses: ShindaiAlice/AgentLint@v0.7.0
   with:
     strict: 'true'
+    scripts: 'true'
     max-tokens: '2000'
     redact: 'true'
     # target: apps/web  # 按需填写

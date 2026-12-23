@@ -4,19 +4,27 @@ function units(s) {
   return n
 }
 
-function* statements(text) {
-  let fence='', front=false,comment=false
+function* statements(text,includeCommands=false) {
+  let fence='', front=false,comment=false,shell=false
   const rows=text.split(/\r?\n/)
   for(let i=0;i<rows.length;i++) {
     let s=rows[i].trim()
     if(i===0 && s==='---' && rows.slice(1).some(x=>x.trim()==='---')) {front=true;continue}
     if(front){if(s==='---') front=false;continue}
-    if(fence){if(s.startsWith(fence)&&!s.slice(fence.length).replaceAll(fence[0],'').trim())fence='';continue}
+    if(fence){
+      if(s.startsWith(fence)&&!s.slice(fence.length).replaceAll(fence[0],'').trim())fence=''
+      else if(shell)yield {line:i+1,raw:s,commandOnly:true}
+      continue
+    }
     if(comment){if(!s.includes('-->'))continue;comment=false;s=s.slice(s.indexOf('-->')+3)}
     s=s.replace(/<!--.*?-->/g,'')
     if(s.includes('<!--')){comment=true;s=s.split('<!--')[0]}
     const m=s.match(/^(`{3,}|~{3,})/)
-    if(m){fence=m[1];continue}
+    if(m){
+      fence=m[1]
+      shell=includeCommands&&/^(?:sh|bash|zsh|shell|shellscript|console|powershell|pwsh|cmd)?$/i.test(s.slice(fence.length).trim())
+      continue
+    }
     if(/^(?:#|>|\||---|___|\*\*\*|\[[^\]]+\]:)/.test(s))continue
     s=s.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/,'').trim()
     const rule=s.replace(/\*\*|`/g,'').replace(/[.!。！]+$/,'').replace(/\s+/g,' ').trim()
@@ -51,17 +59,56 @@ function references(s) {
   }
   return refs
 }
-// The CLI supplies a filesystem resolver. The browser only compares text.
-export function analyze(sources,maxTokens=2000,missingPath){
+// Only script names enter a scan. Do not interpret values as commands.
+export function parsePackageScripts(text,file='package.json'){
+  let pkg
+  try{pkg=JSON.parse(text.replace(/^\uFEFF/,''))}catch{throw Error('Invalid JSON in '+file)}
+  const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+  if(!record(pkg)||('scripts' in pkg&&(!record(pkg.scripts)||Object.values(pkg.scripts).some(v=>typeof v!=='string'))))
+    throw Error('Invalid package scripts in '+file)
+  return {file,names:new Set(Object.keys(pkg.scripts||{}))}
+}
+
+// Accept literal invocations. Workspace flags, optional scripts and directory
+// changes have different resolution rules, so leave those to the package manager.
+function* scriptCommands(raw,shell){
+  if(!raw.includes('npm')||/^(?:never|do not|don't|avoid|must not|禁止|不得|不要|切勿)/i.test(raw))return
+  const spans=shell?[]:[...raw.matchAll(/`([^`]+)`/g)].map(m=>m[1])
+  const plain=raw.replace(/^(?:(?:please\s+)?(?:run|use|execute)\s+|(?:运行|执行|使用)\s*)/i,'')
+  for(const span of spans.length?spans:[shell?raw:plain.replace(/[.!。！]+$/,'')]){
+    const str=span.trim().replace(/^\$\s+/,'')
+    if(/[`'"\\|;$<>]/.test(str)||/(^|&&)\s*(?:cd|pushd|popd)\b/.test(str))continue
+    for(const part of str.split('&&')){
+      const m=part.trim().match(/^(npm|pnpm)\s+(run|run-script)\s+([\w][\w:.-]*)(?=\s|$)(.*)$/)
+      if(!m)continue
+      const [,tool,action,name,rest]=m
+      if((tool==='npm'&&['env','start','stop','restart'].includes(name))||
+          /(?:^|\s)(?:--(?:if-present|workspaces?|prefix|filter|recursive|dir|workspace-root)(?:[=\s]|$)|-[wrCF])/.test(rest.split(/\s--(?:\s|$)/)[0]))continue
+      yield {name,command:[tool,action,name].join(' ')}
+    }
+  }
+}
+
+// The CLI resolves paths and packages. The browser can supply one manifest.
+export function analyze(sources,maxTokens=2000,missingPath,resolveScripts){
   const files=[],issues=[],seen=new Map(),directions=new Map()
+  const scripts={checked:0,unverified:0}
   let total=0,repeated=0
   for(const {file,text} of sources){
     const tokens=Math.ceil(units(text)/4)
     total+=tokens
     files.push({file,tokens})
     if(tokens>maxTokens)issues.push({kind:'length',file,line:1,message:tokens+' > '+maxTokens+' tokens'})
-    for(const {line,rule,size,raw} of statements(text)){
+    let pkg
+    for(const {line,rule,size,raw,commandOnly} of statements(text,!!resolveScripts)){
       const loc={file,line}
+      if(resolveScripts)for(const {name,command} of scriptCommands(raw,commandOnly)){
+        if(pkg===undefined)pkg=resolveScripts(file)||null
+        if(!pkg){scripts.unverified++;continue}
+        scripts.checked++
+        if(!pkg.names.has(name))issues.push({kind:'script',...loc,message:command+' → '+pkg.file})
+      }
+      if(commandOnly)continue
       if(missingPath)for(const ref of references(raw))if(missingPath(file,ref))
         issues.push({kind:'missing',...loc,message:ref})
       if(seen.has(rule)){
@@ -83,7 +130,12 @@ export function analyze(sources,maxTokens=2000,missingPath){
   }
   const saved=Math.min(total,Math.round(repeated/4))
   const counts=Object.fromEntries(['duplicate','conflict','missing','length'].map(k=>[k,issues.filter(i=>i.kind===k).length]))
-  return {files,counts,tokens:total,potentialSavings:{tokens:saved,percent:total?Math.round(100*saved/total):0},issues}
+  const result={files,counts,tokens:total,potentialSavings:{tokens:saved,percent:total?Math.round(100*saved/total):0},issues}
+  if(resolveScripts){
+    counts.script=issues.filter(i=>i.kind==='script').length
+    result.scripts=scripts
+  }
+  return result
 }
 
 // Moving a rule by a few lines should not reset review history. Multiplicity

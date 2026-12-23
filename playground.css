@@ -132,6 +132,21 @@ textarea::selection{background:#624978;color:white}
   #limits label{width:100%}
 }
 #file-error:not(:empty){color:#ffc2aa;padding:10px 18px}
+#scriptPanel{max-width:none;border-top:1px solid var(--rule);background:#b99afa08;color:var(--muted);font-size:13px}
+#scriptPanel summary{text-align:left;padding:12px 18px;color:#e0dafb;overflow-wrap:anywhere;line-height:1.55}
+#scriptPanel summary::marker{color:var(--gold)}
+#scriptPanel summary:hover,#scriptPanel[open] summary{color:var(--gold)}
+#scriptPanel summary:focus-visible{outline-offset:-4px}
+#scriptState{color:#c7c6e5;font-size:12px;font-weight:500;padding-left:8px}
+#scriptPanel.active #scriptState,.issue.script strong{color:#97e6d4}
+.scriptBody{padding:0 18px 16px}
+.scriptBody .row{flex-wrap:wrap;gap:5px 9px;margin-top:10px}
+.scriptBody button{background:var(--soft);border-color:var(--rule);padding:7px 10px;font-size:13px}
+.scriptBody button:hover{background:#d5ceff25}
+#clearPackage[hidden]{display:none}
+#scriptPanel p{padding:0;margin:0;line-height:1.6;overflow-wrap:anywhere}
+#scriptPanel #scriptNames:not(:empty){margin-top:10px;color:#97e6d4;font:13px/1.6 var(--mono)}
+#scriptPanel #scriptError:not(:empty){margin-top:8px;color:#ffc2aa}
 .heading{padding:15px 20px 10px;gap:10px}
 .heading>.icon{color:var(--gold);width:28px;height:28px;filter:drop-shadow(0 0 7px #ffca7045)}
 h2{font-weight:650;font-size:19px;letter-spacing:.02em}
@@ -152,6 +167,7 @@ h2{font-weight:650;font-size:19px;letter-spacing:.02em}
   border:0;align-items:start;--issue:#ffb4aa;--tint:#ff938a19}
 .issue.duplicate{--issue:#cdbdff;--tint:#b491ff22}
 .issue.length{--issue:#f7da8b;--tint:#f7da8b14}
+.issue.script{--issue:#97e6d4;--tint:#60e7d21c}
 .issue strong{font-weight:650;font-size:13px;color:var(--issue);grid-column:2}
 .issue span{grid-column:2;overflow-wrap:anywhere;font:14px/1.44 var(--mono);color:#f6f2ff;white-space:pre-wrap;text-wrap:pretty;margin-top:3px}
 .issue>svg{width:32px;height:32px;padding:7px;background:var(--tint);color:var(--issue);border-radius:50%;grid-row:1/3}

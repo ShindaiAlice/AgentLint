@@ -6,7 +6,7 @@ import os from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {lint} from './lint.js'
-import {analyze,issueKey} from './engine.js'
+import {analyze,issueKey,parsePackageScripts} from './engine.js'
 import {parseBaseline,encodeBaseline,fingerprints} from './portable.js'
 import {markdown} from './report.js'
 
@@ -229,4 +229,80 @@ test('Markdown quotes locations and excerpts, handles a clean scan and rejects m
   assert.match(cli('demo/docs','--markdown').stdout,/No supported instruction files/)
   assert.equal(cli(dir,'--markdown','--github').status,2)
   assert.equal(cli(dir,'--markdown','--json').status,2)
+})
+
+test('opt-in scripts use each instruction file’s nearest package without running commands',t=>{
+  const dir=fixture(t,{
+    'package.json':JSON.stringify({scripts:{build:'some private body',lint:'node --version'}}),
+    'AGENTS.md':'Use `npm run build` and `pnpm run test:unit`.',
+    'web/package.json':JSON.stringify({scripts:{'test:unit':'test'}}),
+    'web/nested/CLAUDE.md':'执行 pnpm run test:unit。\nRun `npm run lint -- --fix`.',
+    'web/.cursor/rules/code.mdc':'~~~bash\n$ npm run-script build\n~~~'
+  })
+  assert.equal(lint(dir).counts.script,undefined)
+  const r=lint(dir,2000,undefined,true)
+  assert.deepEqual(r.scripts,{checked:5,unverified:0})
+  assert.equal(r.counts.script,3)
+  assert.deepEqual(r.issues.map(i=>[i.file,i.line,i.message]),[
+    ['AGENTS.md',1,'pnpm run test:unit → package.json'],
+    ['web/.cursor/rules/code.mdc',2,'npm run-script build → web/package.json'],
+    ['web/nested/CLAUDE.md',2,'npm run lint → web/package.json']
+  ])
+  assert.doesNotMatch(JSON.stringify(r),/private body|--fix/)
+  assert.equal(lint(dir,2000,'.',true).counts.script,1)
+})
+
+test('script references ignore prose examples, front matter, comments, optional and workspace commands',()=>{
+  const text=[
+    '---','example: `npm run missing`','---',
+    '<!-- npm run hidden -->','> npm run old','Do not run `npm run reset`.',
+    'npm run env','npm run missing --if-present','pnpm run abc --filter docs',
+    'npm run build -w app','npm run build --prefix web','npm run $TASK',
+    'pnpm -r run x','pnpm run /^test/','cd web && npm run build',
+    '```js','npm run ignored','```','~~~shell','npm run one && pnpm run two','~~~',
+    'Run `npm run build -- --workspace spinner`.'
+  ].join('\n')
+  const r=analyze([{file:'AGENTS.md',text}],2000,null,()=>parsePackageScripts('{}'))
+  assert.deepEqual(r.scripts,{checked:3,unverified:0})
+  assert.deepEqual(r.issues.filter(i=>i.kind==='script').map(i=>i.message),
+    ['npm run one → package.json','pnpm run two → package.json','npm run build → package.json'])
+})
+
+test('missing manifests are counted without claiming failure and lookup stays inside the scan root',t=>{
+  const parent=fixture(t,{'package.json':'{}','app/AGENTS.md':'npm run verify'})
+  const r=lint(path.join(parent,'app'),2000,undefined,true)
+  assert.deepEqual(r.scripts,{checked:0,unverified:1})
+  assert.equal(r.issues.length,0)
+  assert.match(markdown(r),/1 without a local manifest/)
+})
+
+test('invalid package files keep their contents out of diagnostics and opt-out scans',t=>{
+  const dir=fixture(t,{'AGENTS.md':'Run npm run verify.','package.json':'{private input'})
+  assert.equal(cli(dir,'--strict').status,0)
+  const failed=cli(dir,'--scripts')
+  assert.equal(failed.status,2)
+  assert.match(failed.stderr,/package.json/)
+  assert.doesNotMatch(failed.stderr,/private input/)
+  const pkg=parsePackageScripts('\uFEFF{"scripts":{"constructor":"anything"}}')
+  assert.deepEqual([...pkg.names],['constructor'])
+  for(const bad of ['null','[]','{"scripts":null}','{"scripts":{"bad":true}}']){
+    assert.throws(()=>parsePackageScripts(bad),/package/)
+  }
+})
+
+test('CLI, Markdown, annotations, redaction and baselines agree on script findings',t=>{
+  const dir=fixture(t,{'AGENTS.md':'Run `npm run verify`.','package.json':'{"scripts":{"test":"npm -v"}}'})
+  const args=[dir,'--scripts','--strict']
+  const name=path.join(dir,'reviewed.json')
+  const first=cli(...args,'--write-baseline',name,'--json')
+  assert.equal(first.status,1)
+  assert.equal(JSON.parse(first.stdout).counts.script,1)
+  assert.doesNotMatch(fs.readFileSync(name,'utf8'),/verify|scripts/)
+  assert.equal(cli(...args,'--baseline',name).status,0)
+  assert.match(cli(...args,'--github').stdout,/warning file=AGENTS.md,line=1,title=AgentLint script::npm run verify/)
+  const safe=cli(...args,'--markdown','--redact')
+  assert.match(safe.stdout,/\[redacted\]/)
+  assert.doesNotMatch(safe.stdout,/verify/)
+  fs.writeFileSync(path.join(dir,'package.json'),'{"scripts":{"verify":"npm -v"}}')
+  assert.equal(cli(...args).status,0)
 })

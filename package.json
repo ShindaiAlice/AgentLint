@@ -1,6 +1,6 @@
 {
   "name": "agentlint-rules",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Offline linter for duplicated, conflicting and stale coding agent instructions",
   "type": "module",
   "license": "MIT",

@@ -1,10 +1,12 @@
-import {analyze,filterKnown,issueKey} from './engine.js'
+import {analyze,filterKnown,issueKey,parsePackageScripts} from './engine.js'
 import {markdown,redact} from './report.js'
 import {parseBaseline,encodeBaseline,fingerprints} from './portable.js'
 
 const $=id=>document.getElementById(id)
 const inputs=new Map([['AGENTS.md',$('agents')],['CLAUDE.md',$('claude')]])
 let budget=2000, imported=false, revision=0, transferId=0
+let manifest=null,manifestId=0,examplePackage=false,baselineWithScripts=false
+const partialView=()=>imported||(baselineWithScripts&&!manifest)
 const language=new URLSearchParams(window.location.search).get('lang')
 let zh=language==='zh'||(language!=='en'&&navigator.language.startsWith('zh')), baseline=null, filter='all', report
 const t=(en,cn)=>zh?cn:en
@@ -12,8 +14,48 @@ const labels=[...document.querySelectorAll('[data-zh]')]
 for(const el of labels)el.dataset.en=el.textContent
 
 function scan(){
-  return analyze(Array.from(inputs,([file,area])=>({file,text:area.value})),budget)
+  return analyze(Array.from(inputs,([file,area])=>({file,text:area.value})),budget,undefined,
+    manifest?()=>manifest:undefined)
 }
+
+function scriptStatus(result){
+  $('scriptPanel').classList.toggle('active',!!manifest)
+  $('clearPackage').hidden=!manifest
+  const n=result.scripts?.checked
+  $('scriptState').textContent=manifest?
+    (examplePackage?t('Example · ','示例 · '):'')+t(n+' checked','已核对 '+n+' 条'):
+    t('Optional','可选')
+  const names=manifest?[...manifest.names]:[]
+  $('scriptNames').textContent=!manifest?'':names.length?
+    t('Declared · ','已声明 · ')+names.slice(0,30).join(' · ')+(names.length>30?' …':''):
+    t('No scripts declared.','未声明任何脚本。')
+}
+
+function setPackage(pkg,example=false){
+  manifestId++
+  manifest=pkg
+  examplePackage=example
+  $('scriptError').textContent=''
+  filter='all'
+  update()
+}
+$('loadPackage').onclick=()=>$('packageFile').click()
+$('packageFile').onchange=async e=>{
+  const file=e.target.files[0],id=++manifestId
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>1024*1024)throw Error('size')
+    const json=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    if(id===manifestId)setPackage(parsePackageScripts(json))
+  }catch{
+    if(id===manifestId)$('scriptError').textContent=t(
+      'Choose a valid UTF-8 package.json up to 1 MiB. No changes made.',
+      '请使用不超过 1 MiB 的 UTF-8 package.json。已保留当前设置。')
+  }
+}
+$('demoPackage').onclick=()=>setPackage({file:'package.json',names:new Set(['build','lint','test'])},true)
+$('clearPackage').onclick=()=>setPackage(null)
 
 function showBudget(id,tokens){
   const meter=$(id+'Budget'),label=$(id+'Tokens')
@@ -46,6 +88,7 @@ async function update(){
   $('download').disabled=false
   $('results').removeAttribute('aria-busy')
   const r=report
+  scriptStatus(r)
   $('base').querySelector('span').textContent=baseline?t('Clear baseline','取消基线'):t('Set baseline','设为基线')
   $('base').setAttribute('aria-pressed',String(!!baseline))
   $('heading').textContent=baseline?t('New findings','新增问题'):t('Findings','检查结果')
@@ -53,11 +96,11 @@ async function update(){
   showBudget('a',r.files[0].tokens)
   showBudget('c',r.files[1].tokens)
   $('summary').textContent=baseline?
-    t(`${r.baseline.known} known · ${r.baseline.resolved} ${imported?'unmatched here':'resolved'}`,
-      `已有 ${r.baseline.known} 项 · ${imported?'本页未匹配':'已解决'} ${r.baseline.resolved} 项`):
+    t(`${r.baseline.known} known · ${r.baseline.resolved} ${partialView()?'unmatched here':'resolved'}`,
+      `已有 ${r.baseline.known} 项 · ${partialView()?'本页未匹配':'已解决'} ${r.baseline.resolved} 项`):
     t(`~${r.tokens} tokens · ~${r.potentialSavings.tokens} repeated`,`约 ${r.tokens} tokens · 重复约 ${r.potentialSavings.tokens} tokens`)
   if(!r.counts[filter])filter='all'
-  const tabs={all:t('All','全部'),conflict:t('Conflicts','冲突'),duplicate:t('Duplicates','重复'),length:t('Budget','超出预算')}
+  const tabs={all:t('All','全部'),conflict:t('Conflicts','冲突'),duplicate:t('Duplicates','重复'),script:t('Scripts','脚本'),length:t('Budget','超出预算')}
   const buttons=[]
   for(const [kind,title] of Object.entries(tabs)){
     const count=kind==='all'?r.issues.length:r.counts[kind]
@@ -101,6 +144,7 @@ function issueIcon(kind){
   const paths={
     conflict:'M12 3 2 20h20L12 3Zm0 6v5m0 3v.2',
     duplicate:'M8 8h12v12H8zM4 15H3V3h12v1',
+    script:'m5 5 7 7-7 7m8-1h7',
     length:'M5 6h14M5 12h14M5 18h7m6-2v4m-2-2h4',
     done:'m4 12 5 5L20 6'
   }
@@ -119,7 +163,7 @@ function showIssues(){
   for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn.dataset.kind===filter))
   const visible=filter==='all'?report.issues:report.issues.filter(i=>i.kind===filter)
   const nodes=document.createDocumentFragment()
-  const names={duplicate:t('Duplicate','重复'),conflict:t('Possible conflict','可能冲突'),length:t('Over budget','超过预算')}
+  const names={duplicate:t('Duplicate','重复'),conflict:t('Possible conflict','可能冲突'),script:t('Undeclared script','未声明的脚本'),length:t('Over budget','超过预算')}
   for(const issue of visible.slice(0,100)){
     const item=document.createElement('div'),locations=document.createElement('div')
     item.className='finding'
@@ -162,7 +206,7 @@ function translate(){
   for(const el of labels)el.textContent=t(el.dataset.en,el.dataset.zh)
   for(const [name,area] of inputs){
     const btn=document.querySelector('[data-area="'+area.id+'"]')
-    btn.title=t('Load a file into ','导入文件到 ')+name
+    btn.title=t('Open a file in ','导入文件到 ')+name
     btn.setAttribute('aria-label',btn.title)
   }
   $('focus').title=t('Focus mode','专注模式')
@@ -223,7 +267,7 @@ function saveFile(name,text,type){
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 $('download').onclick=()=>{
-  const text=markdown($('redact').checked?redact(report):report,zh,imported)
+  const text=markdown($('redact').checked?redact(report):report,zh,partialView())
   saveFile('agentlint.md',text+'\n','text/markdown')
 }
 
@@ -313,6 +357,7 @@ $('focus').onclick=()=>{
 }
 $('base').onclick=()=>{
   baseline=baseline?null:scan().issues.map(issueKey)
+  baselineWithScripts=!!(baseline&&manifest)
   imported=false
   filter='all'
   update()
@@ -328,8 +373,14 @@ $('reset').onclick=()=>{
   filter='all'
   baseline=null
   imported=false
+  baselineWithScripts=false
   budget=2000
-  update()
+  $('scriptPanel').open=false
+  setPackage(null)
 }
 $('lang').onclick=()=>{zh=!zh;translate()}
+if(new URLSearchParams(window.location.search).get('example')==='scripts'){
+  $('scriptPanel').open=true
+  $('demoPackage').click()
+}
 translate()

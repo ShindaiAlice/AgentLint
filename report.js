@@ -12,10 +12,13 @@ function code(value){
 }
 
 export function markdown(r,zh=false,partial=false){
-  const labels={conflict:'可能冲突',duplicate:'重复',length:'超过预算',missing:'缺失引用'}
+  const labels={conflict:'可能冲突',duplicate:'重复',length:'超过预算',missing:'缺失引用',script:'未声明的脚本'}
   const lines=['## AgentLint','',zh?
     `${r.files.length} 份文件 · 约 ${r.tokens} tokens · ${r.issues.length} 个问题`:
     `${r.files.length} files · ~${r.tokens} tokens · ${r.issues.length} findings`]
+  if(r.scripts)lines.push('',zh?
+    '已核对 '+r.scripts.checked+' 条脚本命令，'+r.scripts.unverified+' 条缺少本地清单。':
+    'Script references · '+r.scripts.checked+' checked · '+r.scripts.unverified+' without a local manifest')
   const b=r.baseline
   if(b)lines.push('',zh?`新增 ${b.new} 项 · 已有 ${b.known} 项 · ${partial?'本页未匹配':'已解决'} ${b.resolved} 项`:
     `${b.new} new · ${b.known} known · ${b.resolved} ${partial?'unmatched in this view':'resolved'}`)
